@@ -45,6 +45,7 @@ export class JobWorker
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.autoStart) return;
+    this.shuttingDown = false;
 
     await this.reclaimStaleLocks();
 
