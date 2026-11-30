@@ -11,6 +11,7 @@ import { AppConfigService } from '../../src/config/app-config.service';
 import { EnvironmentVariables, validateEnv } from '../../src/config/env.validation';
 import { ConsoleMailService } from '../../src/mail/console-mail.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { InMemoryStorageService } from '../../src/storage/in-memory-storage.service';
 import { runSeed } from '../../prisma/seed';
 
 export function loadTestEnv(): void {
@@ -67,6 +68,7 @@ export interface TestAppContext {
   moduleRef: TestingModule;
   prisma: PrismaService;
   mail: ConsoleMailService;
+  storage: InMemoryStorageService;
   clock: FakeClockService;
   close: () => Promise<void>;
   resetDb: () => Promise<void>;
@@ -111,9 +113,11 @@ export async function createTestApp(options?: {
 
   const prisma = app.get(PrismaService);
   const mail = app.get(ConsoleMailService);
+  const storage = app.get(InMemoryStorageService);
 
   const resetDb = async (): Promise<void> => {
     mail.clearCaptured();
+    storage.clear();
     await prisma.$executeRawUnsafe(`
       TRUNCATE TABLE
         "AuditLog",
@@ -167,6 +171,7 @@ export async function createTestApp(options?: {
     moduleRef,
     prisma,
     mail,
+    storage,
     clock: fakeClock,
     close,
     resetDb,
