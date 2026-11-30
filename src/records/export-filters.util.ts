@@ -3,7 +3,10 @@ import { StaffListQueryDto, StudentListQueryDto } from './dto/records-actions.dt
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function buildStudentWhere(query: Partial<StudentListQueryDto>): Prisma.StudentWhereInput {
+export function buildStudentWhere(
+  query: Partial<StudentListQueryDto>,
+  maxExtraYears = 2,
+): Prisma.StudentWhereInput {
   const andConditions: Prisma.StudentWhereInput[] = [];
 
   if (query.q?.trim()) {
@@ -76,6 +79,11 @@ export function buildStudentWhere(query: Partial<StudentListQueryDto>): Prisma.S
   }
   if (query.extraYear !== undefined) {
     andConditions.push({ extraYears: query.extraYear ? { gt: 0 } : 0 });
+  }
+  if (query.exceedsMax !== undefined) {
+    andConditions.push({
+      extraYears: query.exceedsMax ? { gt: maxExtraYears } : { lte: maxExtraYears },
+    });
   }
 
   return andConditions.length > 0 ? { AND: andConditions } : {};

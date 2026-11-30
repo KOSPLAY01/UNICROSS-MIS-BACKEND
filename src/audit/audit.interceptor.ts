@@ -132,6 +132,12 @@ export class AuditInterceptor implements NestInterceptor {
     if (request.path.includes('/staff')) {
       return { entity: 'Staff', idParam: 'id' };
     }
+    if (request.path.includes('/imports')) {
+      return { entity: 'ImportJob', idParam: 'id' };
+    }
+    if (request.path.includes('/progression')) {
+      return { entity: 'ProgressionRun', idParam: 'id' };
+    }
 
     const segment = request.path.split('/').filter(Boolean).slice(2, 3)[0] ?? 'Unknown';
     return { entity: segment, idParam: 'id' };
@@ -173,7 +179,10 @@ export class AuditInterceptor implements NestInterceptor {
         request.path.endsWith('/approve') ||
         request.path.endsWith('/return') ||
         request.path.endsWith('/submit') ||
-        request.path.endsWith('/photo/confirm');
+        request.path.endsWith('/photo/confirm') ||
+        request.path.endsWith('/hold-back') ||
+        request.path.endsWith('/commit') ||
+        request.path.endsWith('/undo');
 
       if (method === 'POST' && !postMutatesExisting) {
         return null;
@@ -202,6 +211,10 @@ export class AuditInterceptor implements NestInterceptor {
           return await this.prisma.student.findUnique({ where: { id } });
         case 'Staff':
           return await this.prisma.staff.findUnique({ where: { id } });
+        case 'ImportJob':
+          return await this.prisma.importJob.findUnique({ where: { id } });
+        case 'ProgressionRun':
+          return await this.prisma.progressionRun.findUnique({ where: { id } });
         default:
           return null;
       }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { LevelsService } from '../levels/levels.service';
 import { AdminRecordsService } from './admin-records.service';
 import { JobsController } from './jobs.controller';
 import { MeController } from './me.controller';
@@ -19,7 +20,14 @@ import { StudentsController } from './students.controller';
     PhotoService,
     MeService,
     AdminRecordsService,
+    LevelsService,
   ],
-  exports: [RecordSerializerService, RecordValidationService, PhotoService, AdminRecordsService],
+  exports: [
+    RecordSerializerService,
+    RecordValidationService,
+    PhotoService,
+    AdminRecordsService,
+    LevelsService,
+  ],
 })
 export class RecordsModule {}

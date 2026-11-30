@@ -233,6 +233,15 @@ export class StudentListQueryDto extends PaginationQueryDto {
   extraYear?: boolean;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description: 'When true, matches students with extraYears > maxExtraYears setting',
+  })
+  @IsOptional()
+  @Transform(parseOptionalBool)
+  @IsBoolean()
+  exceedsMax?: boolean;
+
+  @ApiPropertyOptional({
     enum: ['createdAt', 'matricNumber', 'firstName', 'lastName', 'level', 'status'],
     default: 'createdAt',
   })

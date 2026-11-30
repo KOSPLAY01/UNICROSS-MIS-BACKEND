@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -19,8 +20,15 @@ import {
   ApiRoleOperation,
   ApiStandardErrors,
 } from '../common/decorators/swagger.decorators';
-import { PaginatedResult } from '../common/pagination/pagination.dto';
+import { PaginatedResult, PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { HolderType, Role } from '../generated/prisma/client';
+import {
+  AdjustStudentLevelDto,
+  BulkLevelActionDto,
+  BulkLevelActionResponseDto,
+  LevelHistoryItemDto,
+} from '../levels/dto/levels.dto';
+import { LevelsService } from '../levels/levels.service';
 import { AdminRecordsService } from './admin-records.service';
 import { CreateStudentDto, UpdateStudentDto } from './dto/profile-inputs.dto';
 import {
@@ -42,7 +50,10 @@ import {
 @Roles(Role.ADMIN)
 @SkipThrottle()
 export class StudentsController {
-  constructor(private readonly adminRecords: AdminRecordsService) {}
+  constructor(
+    private readonly adminRecords: AdminRecordsService,
+    private readonly levelsService: LevelsService,
+  ) {}
 
   @Get()
   @ApiRoleOperation({
@@ -96,6 +107,21 @@ export class StudentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<BulkApproveResponseDto> {
     return this.adminRecords.bulkApproveStudents(dto.ids, user.id);
+  }
+
+  @Post('level/bulk-increment')
+  @HttpCode(HttpStatus.OK)
+  @ApiRoleOperation({
+    summary: 'Preview or execute bulk student level increment/decrement',
+    role: 'Admin',
+  })
+  @ApiOkResponse({ type: BulkLevelActionResponseDto })
+  @ApiStandardErrors()
+  bulkLevelAction(
+    @Body() dto: BulkLevelActionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<BulkLevelActionResponseDto> {
+    return this.levelsService.bulkLevelAction(dto, user.id);
   }
 
   @Get(':id')
@@ -195,5 +221,58 @@ export class StudentsController {
     @Body() dto: PhotoConfirmDto,
   ): Promise<PhotoConfirmResponseDto> {
     return this.adminRecords.confirmAdminPhotoUpload(HolderType.STUDENT, id, dto);
+  }
+
+  @Patch(':id/level')
+  @ApiRoleOperation({
+    summary: 'Manually adjust a student level (increment, decrement, or set)',
+    role: 'Admin',
+  })
+  @ApiOkResponse({ type: StudentRecordViewDto })
+  @ApiStandardErrors()
+  adjustLevel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustStudentLevelDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<StudentRecordViewDto> {
+    return this.levelsService.adjustStudentLevel(id, dto, user.id);
+  }
+
+  @Post(':id/hold-back')
+  @HttpCode(HttpStatus.OK)
+  @ApiRoleOperation({
+    summary: 'Flag a student to be held back at the next progression run',
+    role: 'Admin',
+  })
+  @ApiOkResponse({ type: StudentRecordViewDto })
+  @ApiStandardErrors()
+  setHoldBack(@Param('id', ParseUUIDPipe) id: string): Promise<StudentRecordViewDto> {
+    return this.levelsService.setHoldBack(id, true);
+  }
+
+  @Delete(':id/hold-back')
+  @HttpCode(HttpStatus.OK)
+  @ApiRoleOperation({
+    summary: 'Clear hold-back flag on a student',
+    role: 'Admin',
+  })
+  @ApiOkResponse({ type: StudentRecordViewDto })
+  @ApiStandardErrors()
+  clearHoldBack(@Param('id', ParseUUIDPipe) id: string): Promise<StudentRecordViewDto> {
+    return this.levelsService.setHoldBack(id, false);
+  }
+
+  @Get(':id/level-history')
+  @ApiRoleOperation({
+    summary: 'Get student level change history ordered newest first',
+    role: 'Admin',
+  })
+  @ApiPaginatedResponse(LevelHistoryItemDto)
+  @ApiStandardErrors()
+  getLevelHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ): Promise<PaginatedResult<LevelHistoryItemDto>> {
+    return this.levelsService.getLevelHistory(id, query);
   }
 }

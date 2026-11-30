@@ -7,6 +7,7 @@ import * as readline from 'readline';
 import { Job, JobType } from '../generated/prisma/client';
 import { JobChunkContext, JobChunkResult, JobHandler } from '../jobs/job-handler.interface';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { fromBloodGroupEnum } from './blood-group.util';
 import { StaffListQueryDto, StudentListQueryDto } from './dto/records-actions.dto';
@@ -27,6 +28,7 @@ export class ExportJobHandler implements JobHandler {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   async processChunk(job: Job, _context: JobChunkContext): Promise<JobChunkResult> {
@@ -140,7 +142,11 @@ export class ExportJobHandler implements JobHandler {
     }
 
     // STUDENTS export
-    const where = buildStudentWhere(filters);
+    const maxExtraYears =
+      filters.exceedsMax !== undefined
+        ? (await this.settingsService.getProgressionSettings()).maxExtraYears
+        : 2;
+    const where = buildStudentWhere(filters, maxExtraYears);
     const totalCount =
       job.totalCount > 0 ? job.totalCount : await this.prisma.student.count({ where });
 

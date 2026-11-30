@@ -21,6 +21,7 @@ import {
 import { JobQueue } from '../jobs/job-queue.interface';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import {
   CreateStaffDto,
@@ -74,10 +75,15 @@ export class AdminRecordsService {
     private readonly storage: StorageService,
     private readonly config: AppConfigService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly settingsService: SettingsService,
   ) {}
 
   async listStudents(query: StudentListQueryDto): Promise<PaginatedResult<StudentRecordViewDto>> {
-    const where = buildStudentWhere(query);
+    const maxExtraYears =
+      query.exceedsMax !== undefined
+        ? (await this.settingsService.getProgressionSettings()).maxExtraYears
+        : 2;
+    const where = buildStudentWhere(query, maxExtraYears);
     const skip = (query.page - 1) * query.limit;
     const sortBy = query.sortBy ?? 'createdAt';
     const sortOrder = query.sortOrder ?? 'desc';

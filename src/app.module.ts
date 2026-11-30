@@ -16,10 +16,12 @@ import { buildPinoConfig } from './common/logger/logger.config';
 import { AppConfigModule } from './config/app-config.module';
 import { AppConfigService } from './config/app-config.service';
 import { HealthModule } from './health/health.module';
+import { ImportsModule } from './imports/imports.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ListsModule } from './lists/lists.module';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ProgressionModule } from './progression/progression.module';
 import { RecordsModule } from './records/records.module';
 import { SettingsModule } from './settings/settings.module';
 import { SignupModule } from './signup/signup.module';
@@ -74,10 +76,12 @@ function matchesBucket(expected: RateLimitBucket) {
     PrismaModule,
     StorageModule,
     MailModule,
+    SettingsModule,
+    ProgressionModule,
+    ImportsModule,
     JobsModule,
     AuthModule,
     ListsModule,
-    SettingsModule,
     AuditModule,
     HealthModule,
     SignupModule,
