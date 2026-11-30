@@ -1,0 +1,780 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+  STAFF
+}
+
+enum RecordStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  RETURNED
+  INACTIVE
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+}
+
+enum BloodGroup {
+  A_POS  @map("A+")
+  A_NEG  @map("A-")
+  B_POS  @map("B+")
+  B_NEG  @map("B-")
+  AB_POS @map("AB+")
+  AB_NEG @map("AB-")
+  O_POS  @map("O+")
+  O_NEG  @map("O-")
+}
+
+enum GuardianRelationship {
+  FATHER
+  MOTHER
+  GUARDIAN
+  OTHER
+}
+
+enum StaffType {
+  ACADEMIC
+  LIBRARY
+  NON_TEACHING
+}
+
+enum OrgUnitType {
+  FACULTY
+  DEPARTMENT
+}
+
+enum RankTrack {
+  ACADEMIC
+  LIBRARY
+  NON_TEACHING
+}
+
+enum Degree {
+  ND
+  HND
+  BSC
+  BA
+  BED
+  BENG
+  BTECH
+  PGD
+  MSC
+  MA
+  MED
+  MENG
+  MTECH
+  MBA
+  PHD
+  OTHER
+}
+
+enum LevelChangeSource {
+  AUTO
+  MANUAL
+  UNDO
+  IMPORT
+}
+
+enum CardStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+  REPLACED
+}
+
+enum RunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  UNDONE
+}
+
+enum ProgressionTrigger {
+  SCHEDULE
+  USER
+}
+
+enum JobType {
+  IMPORT
+  CARD_BATCH
+  EXPORT
+  LEVEL_BULK
+  TEST
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum ImportType {
+  STUDENTS
+  STAFF
+}
+
+enum DuplicatePolicy {
+  SKIP
+  UPDATE
+}
+
+enum ImportStage {
+  PARSING
+  PREVIEW_READY
+  COMMITTING
+  DONE
+}
+
+enum ImportRowStatus {
+  READY
+  WARNING
+  ERROR
+  SKIPPED
+  CREATED
+  UPDATED
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  CLAIM
+}
+
+enum HolderType {
+  STUDENT
+  STAFF
+}
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  email               String    @unique
+  passwordHash        String
+  role                Role
+  emailVerifiedAt     DateTime?
+  consentAcceptedAt   DateTime?
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  studentId           String?   @unique @db.Uuid
+  staffId             String?   @unique @db.Uuid
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  student           Student?           @relation("UserStudent", fields: [studentId], references: [id])
+  staff             Staff?             @relation("UserStaff", fields: [staffId], references: [id])
+  refreshTokens     RefreshToken[]
+  verificationCodes VerificationCode[]
+  auditLogs         AuditLog[]
+  jobs              Job[]
+  importJobs        ImportJob[]
+  cardBatches       IdCardBatch[]
+  cardPrints        IdCardPrint[]
+  approvedStudents  Student[]          @relation("StudentApprovedBy")
+  approvedStaff     Staff[]            @relation("StaffApprovedBy")
+  revokedCards      IdCard[]           @relation("CardRevokedBy")
+  levelHistories    LevelHistory[]
+  triggeredRuns     ProgressionRun[]   @relation("ProgressionTriggeredBy")
+  undoneRuns        ProgressionRun[]   @relation("ProgressionUndoneBy")
+  updatedSettings   Setting[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model VerificationCode {
+  id             String              @id @default(uuid()) @db.Uuid
+  userId         String              @db.Uuid
+  purpose        VerificationPurpose
+  targetIdNumber String?
+  codeHash       String
+  expiresAt      DateTime
+  attempts       Int                 @default(0)
+  verifiedAt     DateTime?
+  createdAt      DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+model Campus {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  code      String?   @unique
+  isActive  Boolean   @default(true)
+  retiredAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  orgUnits OrgUnit[]
+  students Student[]
+  staff    Staff[]
+
+  @@index([isActive])
+}
+
+model OrgUnit {
+  id        String      @id @default(uuid()) @db.Uuid
+  name      String
+  code      String?
+  type      OrgUnitType
+  parentId  String?     @db.Uuid
+  campusId  String?     @db.Uuid
+  isActive  Boolean     @default(true)
+  retiredAt DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  parent     OrgUnit?    @relation("OrgUnitParent", fields: [parentId], references: [id])
+  children   OrgUnit[]   @relation("OrgUnitParent")
+  campus     Campus?     @relation(fields: [campusId], references: [id])
+  programmes Programme[]
+  staff      Staff[]
+
+  @@unique([type, parentId, name])
+  @@index([type, isActive])
+  @@index([parentId])
+  @@index([campusId])
+  @@index([name])
+}
+
+model Programme {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  code         String?
+  departmentId String    @db.Uuid
+  isActive     Boolean   @default(true)
+  retiredAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  department OrgUnit              @relation(fields: [departmentId], references: [id])
+  entryRules ProgrammeEntryRule[]
+  students   Student[]
+
+  @@unique([departmentId, name])
+  @@index([departmentId, isActive])
+  @@index([name])
+}
+
+model EntryMode {
+  id        String    @id @default(uuid()) @db.Uuid
+  code      String    @unique
+  name      String    @unique
+  isActive  Boolean   @default(true)
+  retiredAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  entryRules ProgrammeEntryRule[]
+  students   Student[]
+
+  @@index([isActive])
+}
+
+model ProgrammeEntryRule {
+  id            String   @id @default(uuid()) @db.Uuid
+  programmeId   String   @db.Uuid
+  entryModeId   String   @db.Uuid
+  startLevel    Int
+  durationYears Int
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  programme Programme @relation(fields: [programmeId], references: [id])
+  entryMode EntryMode @relation(fields: [entryModeId], references: [id])
+
+  @@unique([programmeId, entryModeId])
+  @@index([programmeId])
+}
+
+model Rank {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  track           RankTrack
+  salaryStructure String
+  gradeLevel      String
+  isActive        Boolean   @default(true)
+  retiredAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  aliases RankAlias[]
+  staff   Staff[]
+
+  @@unique([name, track])
+  @@index([track, isActive])
+}
+
+model RankAlias {
+  id              String   @id @default(uuid()) @db.Uuid
+  rankId          String   @db.Uuid
+  alias           String
+  normalizedAlias String   @unique
+  createdAt       DateTime @default(now())
+
+  rank Rank @relation(fields: [rankId], references: [id])
+
+  @@index([rankId])
+}
+
+model StaffCategory {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  code      String?   @unique
+  isActive  Boolean   @default(true)
+  retiredAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  staff Staff[]
+
+  @@index([isActive])
+}
+
+model AcademicSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  label     String    @unique
+  startYear Int
+  startDate DateTime  @db.Date
+  isCurrent Boolean   @default(false)
+  isActive  Boolean   @default(true)
+  retiredAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  students        Student[]
+  levelHistories  LevelHistory[]
+  progressionRuns ProgressionRun[]
+
+  @@index([isCurrent])
+  @@index([startYear])
+  @@index([isActive])
+}
+
+model State {
+  id   String @id @default(uuid()) @db.Uuid
+  name String @unique
+  code String @unique
+
+  lgas     Lga[]
+  students Student[]
+  staff    Staff[]
+}
+
+model Lga {
+  id      String @id @default(uuid()) @db.Uuid
+  stateId String @db.Uuid
+  name    String
+
+  state    State     @relation(fields: [stateId], references: [id])
+  students Student[]
+  staff    Staff[]
+
+  @@unique([stateId, name])
+  @@index([stateId])
+}
+
+model Student {
+  id             String         @id @default(uuid()) @db.Uuid
+  matricNumber   String?        @unique
+  jambRegNo      String?        @unique
+  firstName      String?
+  middleName     String?
+  lastName       String?
+  phone          String?
+  email          String?
+  address        String?
+  sex            Sex?
+  maritalStatus  MaritalStatus?
+  bloodGroup     BloodGroup?
+  campusId       String?        @db.Uuid
+  programmeId    String?        @db.Uuid
+  entryModeId    String?        @db.Uuid
+  entrySessionId String?        @db.Uuid
+  level          Int?
+  holdBack       Boolean        @default(false)
+  extraYears     Int            @default(0)
+  deferredYears  Int            @default(0)
+  stateId        String?        @db.Uuid
+  lgaId          String?        @db.Uuid
+  status         RecordStatus   @default(DRAFT)
+  photoKey       String?
+  returnReason   String?
+  statusReason   String?
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  approvedById   String?        @db.Uuid
+  importSource   Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user           User?            @relation("UserStudent")
+  campus         Campus?          @relation(fields: [campusId], references: [id])
+  programme      Programme?       @relation(fields: [programmeId], references: [id])
+  entryMode      EntryMode?       @relation(fields: [entryModeId], references: [id])
+  entrySession   AcademicSession? @relation(fields: [entrySessionId], references: [id])
+  state          State?           @relation(fields: [stateId], references: [id])
+  lga            Lga?             @relation(fields: [lgaId], references: [id])
+  approvedBy     User?            @relation("StudentApprovedBy", fields: [approvedById], references: [id])
+  guardians      Guardian[]
+  levelHistories LevelHistory[]
+  idCards        IdCard[]
+
+  @@index([status, campusId, programmeId, level])
+  @@index([lastName, firstName])
+  @@index([phone])
+  @@index([email])
+  @@index([createdAt])
+  @@index([extraYears])
+  @@index([stateId])
+  @@index([entrySessionId])
+}
+
+model Guardian {
+  id           String               @id @default(uuid()) @db.Uuid
+  studentId    String               @db.Uuid
+  title        String?
+  name         String
+  phone        String
+  address      String
+  relationship GuardianRelationship
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model Staff {
+  id                   String       @id @default(uuid()) @db.Uuid
+  computerNumber       String?      @unique
+  firstName            String?
+  otherNames           String?
+  surname              String?
+  phone                String?
+  email                String?
+  sex                  Sex?
+  bloodGroup           BloodGroup?
+  dateOfBirth          DateTime?    @db.Date
+  staffType            StaffType?
+  categoryId           String?      @db.Uuid
+  campusId             String?      @db.Uuid
+  orgUnitId            String?      @db.Uuid
+  rankId               String?      @db.Uuid
+  salaryStructure      String?
+  gradeLevel           String?
+  firstAppointmentDate DateTime?    @db.Date
+  confirmationDate     DateTime?    @db.Date
+  presentRankDate      DateTime?    @db.Date
+  areaOfSpecialization String?
+  stateId              String?      @db.Uuid
+  lgaId                String?      @db.Uuid
+  status               RecordStatus @default(DRAFT)
+  photoKey             String?
+  returnReason         String?
+  statusReason         String?
+  submittedAt          DateTime?
+  approvedAt           DateTime?
+  approvedById         String?      @db.Uuid
+  importSource         Boolean      @default(false)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  user           User?                @relation("UserStaff")
+  category       StaffCategory?       @relation(fields: [categoryId], references: [id])
+  campus         Campus?              @relation(fields: [campusId], references: [id])
+  orgUnit        OrgUnit?             @relation(fields: [orgUnitId], references: [id])
+  rank           Rank?                @relation(fields: [rankId], references: [id])
+  state          State?               @relation(fields: [stateId], references: [id])
+  lga            Lga?                 @relation(fields: [lgaId], references: [id])
+  approvedBy     User?                @relation("StaffApprovedBy", fields: [approvedById], references: [id])
+  qualifications StaffQualification[]
+  idCards        IdCard[]
+
+  @@index([status, campusId, staffType])
+  @@index([orgUnitId])
+  @@index([rankId])
+  @@index([categoryId])
+  @@index([surname, firstName])
+  @@index([phone])
+  @@index([email])
+  @@index([createdAt])
+}
+
+model StaffQualification {
+  id          String   @id @default(uuid()) @db.Uuid
+  staffId     String   @db.Uuid
+  degree      Degree?
+  field       String?
+  institution String?
+  year        Int?
+  rawText     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+}
+
+model LevelHistory {
+  id          String            @id @default(uuid()) @db.Uuid
+  studentId   String            @db.Uuid
+  fromLevel   Int
+  toLevel     Int
+  sessionId   String?           @db.Uuid
+  runId       String?           @db.Uuid
+  source      LevelChangeSource
+  reason      String?
+  changedById String?           @db.Uuid
+  changedAt   DateTime          @default(now())
+
+  student   Student          @relation(fields: [studentId], references: [id])
+  session   AcademicSession? @relation(fields: [sessionId], references: [id])
+  run       ProgressionRun?  @relation(fields: [runId], references: [id])
+  changedBy User?            @relation(fields: [changedById], references: [id])
+
+  @@index([studentId, changedAt])
+  @@index([runId])
+  @@index([sessionId])
+}
+
+model ProgressionRun {
+  id            String             @id @default(uuid()) @db.Uuid
+  sessionId     String             @unique @db.Uuid
+  status        RunStatus
+  trigger       ProgressionTrigger
+  totalEligible Int                @default(0)
+  promotedCount Int                @default(0)
+  skippedCount  Int                @default(0)
+  skipped       Json?
+  startedAt     DateTime           @default(now())
+  finishedAt    DateTime?
+  undoneAt      DateTime?
+  triggeredById String?            @db.Uuid
+  undoneById    String?            @db.Uuid
+  createdAt     DateTime           @default(now())
+
+  session        AcademicSession @relation(fields: [sessionId], references: [id])
+  triggeredBy    User?           @relation("ProgressionTriggeredBy", fields: [triggeredById], references: [id])
+  undoneBy       User?           @relation("ProgressionUndoneBy", fields: [undoneById], references: [id])
+  levelHistories LevelHistory[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Setting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?  @db.Uuid
+
+  updatedBy User? @relation(fields: [updatedById], references: [id])
+}
+
+model CardCounter {
+  prefix    String @id
+  lastValue Int    @default(0)
+}
+
+model IdCard {
+  id            String     @id @default(uuid()) @db.Uuid
+  holderType    HolderType
+  studentId     String?    @db.Uuid
+  staffId       String?    @db.Uuid
+  cardNumber    String     @unique
+  token         String     @unique
+  status        CardStatus @default(ACTIVE)
+  issuedAt      DateTime   @default(now())
+  expiryYear    Int?
+  revokedAt     DateTime?
+  revokedReason String?
+  revokedById   String?    @db.Uuid
+  replacedById  String?    @db.Uuid
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  student    Student?      @relation(fields: [studentId], references: [id])
+  staff      Staff?        @relation(fields: [staffId], references: [id])
+  revokedBy  User?         @relation("CardRevokedBy", fields: [revokedById], references: [id])
+  replacedBy IdCard?       @relation("ReplacedCard", fields: [replacedById], references: [id])
+  replaces   IdCard[]      @relation("ReplacedCard")
+  prints     IdCardPrint[]
+
+  @@index([studentId, status])
+  @@index([staffId, status])
+  @@index([status])
+  @@index([issuedAt])
+}
+
+model IdCardPrint {
+  id          String   @id @default(uuid()) @db.Uuid
+  cardId      String   @db.Uuid
+  printedById String   @db.Uuid
+  batchId     String?  @db.Uuid
+  printedAt   DateTime @default(now())
+
+  card      IdCard       @relation(fields: [cardId], references: [id])
+  printedBy User         @relation(fields: [printedById], references: [id])
+  batch     IdCardBatch? @relation(fields: [batchId], references: [id])
+
+  @@index([cardId])
+  @@index([batchId])
+  @@index([printedAt])
+}
+
+model IdCardBatch {
+  id             String    @id @default(uuid()) @db.Uuid
+  filter         Json?
+  ids            Json?
+  jobId          String?   @unique @db.Uuid
+  status         JobStatus @default(PENDING)
+  fileKey        String?
+  skipped        Json?
+  totalCount     Int       @default(0)
+  processedCount Int       @default(0)
+  requestedById  String    @db.Uuid
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  job         Job?          @relation(fields: [jobId], references: [id])
+  requestedBy User          @relation(fields: [requestedById], references: [id])
+  prints      IdCardPrint[]
+
+  @@index([status, createdAt])
+}
+
+model Job {
+  id             String    @id @default(uuid()) @db.Uuid
+  type           JobType
+  status         JobStatus @default(PENDING)
+  payload        Json
+  cursor         String?
+  totalCount     Int       @default(0)
+  processedCount Int       @default(0)
+  failedCount    Int       @default(0)
+  resultFileKey  String?
+  error          String?
+  attempts       Int       @default(0)
+  lockedAt       DateTime?
+  createdById    String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  createdBy   User?        @relation(fields: [createdById], references: [id])
+  importJob   ImportJob?
+  idCardBatch IdCardBatch?
+
+  @@index([status, createdAt])
+  @@index([type, status])
+}
+
+model ImportJob {
+  id              String          @id @default(uuid()) @db.Uuid
+  jobId           String          @unique @db.Uuid
+  type            ImportType
+  duplicatePolicy DuplicatePolicy
+  fileKey         String
+  stage           ImportStage     @default(PARSING)
+  totalRows       Int             @default(0)
+  readyCount      Int             @default(0)
+  warningCount    Int             @default(0)
+  errorCount      Int             @default(0)
+  createdCount    Int             @default(0)
+  updatedCount    Int             @default(0)
+  skippedCount    Int             @default(0)
+  reportFileKey   String?
+  createdById     String          @db.Uuid
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  job       Job         @relation(fields: [jobId], references: [id])
+  createdBy User        @relation(fields: [createdById], references: [id])
+  rows      ImportRow[]
+
+  @@index([stage, createdAt])
+}
+
+model ImportRow {
+  id             String          @id @default(uuid()) @db.Uuid
+  importJobId    String          @db.Uuid
+  sheet          String
+  rowNumber      Int
+  raw            Json
+  normalized     Json?
+  status         ImportRowStatus
+  messages       Json
+  targetRecordId String?         @db.Uuid
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  importJob ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@index([importJobId, status])
+  @@index([importJobId, rowNumber])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  action    String
+  entity    String
+  entityId  String?
+  before    Json?
+  after     Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId, createdAt])
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+}
