@@ -167,7 +167,7 @@ describe('Scheduler & QStash Internal Endpoint (e2e)', () => {
 
       expect(okRes.body).toMatchObject({
         ran: true,
-        reason: 'executed_stub',
+        reason: 'executed',
         sessionId: session.id,
       });
 
