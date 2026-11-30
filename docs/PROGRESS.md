@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 1 complete (awaiting live Render deploy check / Phase 2 start). Tick a deliverable only when its test or command passes. Assumptions and questions go in the sections at the bottom.
+Status: Phase 2 complete (awaiting live Render deploy check / Phase 3 start). Tick a deliverable only when its test or command passes. Assumptions and questions go in the sections at the bottom.
 
 ## Phase 1: Foundation
 - [x] P1-01 Scaffold, tooling, README, .env.example, render.yaml (no Docker per user instruction)
@@ -15,15 +15,15 @@ Status: Phase 1 complete (awaiting live Render deploy check / Phase 2 start). Ti
 - [x] P1-10 Tests and gate
 
 ## Phase 2: Sign-up and records
-- [ ] P2-01 Sign-up options and ID check
-- [ ] P2-02 My profile: draft save and submit
-- [ ] P2-03 Photo upload pipeline (owner and admin)
-- [ ] P2-04 Claim an imported record
-- [ ] P2-05 Admin students and staff: list, filters, create, edit, status
-- [ ] P2-06 Approval workflow: approve, return, bulk approve
-- [ ] P2-07 Export through jobs, job status endpoint
-- [ ] P2-08 Notifications by email
-- [ ] P2-09 Tests and gate
+- [x] P2-01 Sign-up options and ID check
+- [x] P2-02 My profile: draft save and submit
+- [x] P2-03 Photo upload pipeline (owner and admin)
+- [x] P2-04 Claim an imported record
+- [x] P2-05 Admin students and staff: list, filters, create, edit, status
+- [x] P2-06 Approval workflow: approve, return, bulk approve
+- [x] P2-07 Export through jobs, job status endpoint
+- [x] P2-08 Notifications by email
+- [x] P2-09 Tests and gate
 
 ## Phase 3: Import and levels
 - [ ] P3-01 Import templates
@@ -60,6 +60,10 @@ Status: Phase 1 complete (awaiting live Render deploy check / Phase 2 start). Ti
 - **Neon Object Storage defaults:** When Neon injects `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` without explicit `S3_BUCKET`, `AppConfigService` defaults `s3Bucket` to `'uploads'` (matching `neon.ts`) and forces `forcePathStyle: true`.
 - **Test env isolation:** Under `NODE_ENV=test`, `AppConfigModule` loads `.env.test` only (never falling back to `.env`), and `loadTestEnv()` clears `AWS_*`, `DATABASE_URL_UNPOOLED`, and `NEON_*` keys so E2E tests always run against the local test database and `InMemoryStorageService`.
 - **Phase 1 DB reset gate with Neon `.env`:** Because `.env` now targets the live Neon `production` branch (`neondb`), destructive `prisma migrate reset` was skipped on `.env`; migrations (`pnpm prisma migrate deploy`) and seeding (`pnpm prisma db seed`) succeeded on Neon `neondb`, while local `unicross_mis_test` tests verify schema and double-seed idempotency.
+- **Staff `/me/contact` fields:** The `Staff` Prisma model has `phone` and `email` but no `address` column, so `PATCH /api/v1/me/contact` updates `phone` + `address` for students and `phone` only for staff (rejecting `address` updates on staff with `400`).
+- **Public ID check endpoint & rate limit:** `GET /api/v1/signup/check-id` is `@Public()` and throttled via a dedicated `idCheck` bucket (`THROTTLE_ID_CHECK_LIMIT=15`, `THROTTLE_ID_CHECK_TTL_MS=60000`), returning `{ status: 'FREE' | 'TAKEN' | 'CLAIMABLE' }` without disclosing personal data.
+- **New vs continuing student levels & academic rules:** On submit, new students have `level` auto-set to the matching `ProgrammeEntryRule.startLevel`, continuing students supply a valid `level` between `startLevel` and `finalLevel`, and `isFinalYear` is `true` whenever `level === finalLevel`.
+- **Admin approval & claim cleanup:** Approving via `POST /students/:id/approve`, `/staff/:id/approve`, or `bulk-approve` emits `record.approved` via `EventEmitter2` (`Phase 4` card listener hook) and sends the approval email; claiming an imported record deletes any empty unsubmitted `DRAFT` owned by the caller and preserves `APPROVED` status if the imported record is already `APPROVED`.
 
 ## Questions
 - Live Render service URL (plus production `CORS_ORIGINS`, `APP_BASE_URL`, `VERIFY_BASE_URL`, SMTP, and `QSTASH_*` values from `docs/BRIEF.md` section 10) for remote Render smoke check (`deployed check pending`).
@@ -71,3 +75,5 @@ Status: Phase 1 complete (awaiting live Render deploy check / Phase 2 start). Ti
 - **NestJS 12 ESM & Jest 30:** Configured `node --experimental-vm-modules` in `package.json` test scripts and updated `scripts/export-openapi.ts` (`pnpm openapi:export`) to run `nest build` first and load compiled `dist/` modules so `emitDecoratorMetadata` and `@nestjs/swagger` plugin metadata are preserved.
 - **Nigerian states & LGAs seed:** Verified 36 states + FCT + 774 LGAs in `prisma/seed-data/ng-states-lgas.json` (fixed `Kastina` -> `Katsina` typo and 8 duplicate-slash LGA names).
 - **Schema completeness:** Included `RefreshToken`, `CardCounter`, and `StaffQualification.rawText` in initial migration `20261130113152_init` to avoid breaking edits across Phase 1–4.
+- **Streaming Excel exports (`ExportJobHandler`):** Export jobs query records in 250-row cursor chunks, buffer each chunk as an NDJSON part object in bucket storage (`tmp/exports/<jobId>/part-<n>.ndjson`), and stream parts into `ExcelJS.stream.xlsx.WorkbookWriter` writing to a temporary file uploaded via `fs.createReadStream` before deleting temp objects.
+- **Centralized mail templates & audit snapshots:** Email text/subject builders live in `src/mail/mail.templates.ts`, and `AuditInterceptor` captures `before` snapshots for Phase 2 mutation routes (`/me/*`, `/students*`, `/staff*`) using explicit safe scalar fields.
