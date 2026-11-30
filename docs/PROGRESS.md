@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phase 2 complete (awaiting live Render deploy check / Phase 3 start). Tick a deliverable only when its test or command passes. Assumptions and questions go in the sections at the bottom.
+Status: Phase 3 complete (awaiting live Render deploy check / Phase 4 start). Tick a deliverable only when its test or command passes. Assumptions and questions go in the sections at the bottom.
 
 ## Phase 1: Foundation
 - [x] P1-01 Scaffold, tooling, README, .env.example, render.yaml (no Docker per user instruction)
@@ -26,13 +26,13 @@ Status: Phase 2 complete (awaiting live Render deploy check / Phase 3 start). Ti
 - [x] P2-09 Tests and gate
 
 ## Phase 3: Import and levels
-- [ ] P3-01 Import templates
-- [ ] P3-02 Import upload, parse, clean, validate, preview
-- [ ] P3-03 Import commit, report, idempotency
-- [ ] P3-04 Manual level controls and history
-- [ ] P3-05 Automatic yearly progression, preview, run, undo
-- [ ] P3-06 Extra-year handling
-- [ ] P3-07 Tests and gate
+- [x] P3-01 Import templates
+- [x] P3-02 Import upload, parse, clean, validate, preview
+- [x] P3-03 Import commit, report, idempotency
+- [x] P3-04 Manual level controls and history
+- [x] P3-05 Automatic yearly progression, preview, run, undo
+- [x] P3-06 Extra-year handling
+- [x] P3-07 Tests and gate
 
 ## Phase 4: ID cards
 - [ ] P4-01 Card issuing, numbering, backfill
@@ -64,6 +64,9 @@ Status: Phase 2 complete (awaiting live Render deploy check / Phase 3 start). Ti
 - **Public ID check endpoint & rate limit:** `GET /api/v1/signup/check-id` is `@Public()` and throttled via a dedicated `idCheck` bucket (`THROTTLE_ID_CHECK_LIMIT=15`, `THROTTLE_ID_CHECK_TTL_MS=60000`), returning `{ status: 'FREE' | 'TAKEN' | 'CLAIMABLE' }` without disclosing personal data.
 - **New vs continuing student levels & academic rules:** On submit, new students have `level` auto-set to the matching `ProgrammeEntryRule.startLevel`, continuing students supply a valid `level` between `startLevel` and `finalLevel`, and `isFinalYear` is `true` whenever `level === finalLevel`.
 - **Admin approval & claim cleanup:** Approving via `POST /students/:id/approve`, `/staff/:id/approve`, or `bulk-approve` emits `record.approved` via `EventEmitter2` (`Phase 4` card listener hook) and sends the approval email; claiming an imported record deletes any empty unsubmitted `DRAFT` owned by the caller and preserves `APPROVED` status if the imported record is already `APPROVED`.
+- **Import template & commit job behavior:** Import commit enqueues a separate `Job` (`JobType.IMPORT`, `payload.action = 'COMMIT'`) leaving `ImportJob.jobId` linked to the initial parse `Job`; `GET /imports/:id` tracks overall stage (`PARSING`, `PREVIEW_READY`, `COMMITTING`, `DONE`) and live `ImportRow` counts. Cross-sheet duplicate people (e.g., `TECHNOOGIST` repeating `NON_TEACHING`) are ignored silently using normalized ID tracking across earlier sheets in the same workbook.
+- **Extra-year threshold & undo behavior:** `GET /students?exceedsMax=true` filters `extraYears > Setting.maxExtraYears` (default `2`) cleanly in list & export queries without ever auto-withdrawing students. `POST /progression/runs/:id/undo` enforces `undoWindowDays` via `ClockService`, reverts only students whose newest `LevelHistory` row belongs to that run, recomputes `extraYears` using the immediately preceding `AcademicSession` when present, and records `LevelHistory` with `source = UNDO`.
+- **Sample fixture:** No external `SAMPLE_DATA.xlsx` was supplied under `test/fixtures/`, so a synthetic fixture workbook reproducing all Rule 10 anomalies (serial dates `34151`/`23195`, spaced dates, phone numbers missing leading zero, state abbreviation `AKS`, trailing punctuation/padding, rank alias variants, `"SURNAME, FIRSTNAME"`, verbatim qualifications, duplicate `TECHNOOGIST` sheet, and unmatched lookup errors) was generated at `test/fixtures/SAMPLE_DATA.xlsx`.
 
 ## Questions
 - Live Render service URL (plus production `CORS_ORIGINS`, `APP_BASE_URL`, `VERIFY_BASE_URL`, SMTP, and `QSTASH_*` values from `docs/BRIEF.md` section 10) for remote Render smoke check (`deployed check pending`).
@@ -77,3 +80,5 @@ Status: Phase 2 complete (awaiting live Render deploy check / Phase 3 start). Ti
 - **Schema completeness:** Included `RefreshToken`, `CardCounter`, and `StaffQualification.rawText` in initial migration `20261130113152_init` to avoid breaking edits across Phase 1–4.
 - **Streaming Excel exports (`ExportJobHandler`):** Export jobs query records in 250-row cursor chunks, buffer each chunk as an NDJSON part object in bucket storage (`tmp/exports/<jobId>/part-<n>.ndjson`), and stream parts into `ExcelJS.stream.xlsx.WorkbookWriter` writing to a temporary file uploaded via `fs.createReadStream` before deleting temp objects.
 - **Centralized mail templates & audit snapshots:** Email text/subject builders live in `src/mail/mail.templates.ts`, and `AuditInterceptor` captures `before` snapshots for Phase 2 mutation routes (`/me/*`, `/students*`, `/staff*`) using explicit safe scalar fields.
+- **Streaming Excel parsing (`ImportJobHandler`):** Uses `ExcelJS.stream.xlsx.WorkbookReader` (pre-initializing `model = { sheets: [] }` for ExcelJS 4.4 when `sheet*.xml` precedes `xl/workbook.xml`) and Node `readline` for CSV, skipping `Instructions`/`Lists` metadata sheets and persisting 250-row `ImportRow` chunks with `createMany` batched `100`-row commit transactions (`Student`, `Guardian`, `LevelHistory`).
+- **Chunked yearly progression (`ProgressionService`):** Processes students in 1,000-row cursor transactions (`SELECT` -> grouped `student.updateMany` + `levelHistory.createMany` + `ProgressionRun.skipped` checkpoint), guards concurrency with the unique `sessionId` constraint + in-process `activeRunSessions`, and replaces the Phase 1 scheduler stub inside `ProgressionSchedulerService`.
