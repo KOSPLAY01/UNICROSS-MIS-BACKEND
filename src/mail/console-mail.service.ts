@@ -6,10 +6,17 @@ import {
   SendRecordReturnedInput,
   SendVerificationCodeInput,
 } from './mail.service';
+import {
+  renderRecordApprovedTemplate,
+  renderRecordReturnedTemplate,
+  renderVerificationCodeTemplate,
+} from './mail.templates';
 
 export interface CapturedMail {
   kind: 'VERIFICATION_CODE' | 'RECORD_APPROVED' | 'RECORD_RETURNED';
   to: string;
+  subject: string;
+  text: string;
   purpose?: string;
   code?: string;
   reason?: string;
@@ -28,10 +35,13 @@ export class ConsoleMailService extends MailService {
   sendVerificationCode(input: SendVerificationCodeInput): Promise<void> {
     this.logger.log(`Dispatched verification email [purpose=${input.purpose}]`);
     if (this.config.nodeEnv !== 'production') {
+      const rendered = renderVerificationCodeTemplate(input);
       this.logger.debug(`Verification code [purpose=${input.purpose}, code=${input.code}]`);
       this.record({
         kind: 'VERIFICATION_CODE',
         to: input.to,
+        subject: rendered.subject,
+        text: rendered.text,
         purpose: input.purpose,
         code: input.code,
         sentAt: new Date(),
@@ -43,9 +53,12 @@ export class ConsoleMailService extends MailService {
   sendRecordApproved(input: SendRecordApprovedInput): Promise<void> {
     this.logger.log(`Dispatched approval notification [recordType=${input.recordType}]`);
     if (this.config.nodeEnv !== 'production') {
+      const rendered = renderRecordApprovedTemplate(input);
       this.record({
         kind: 'RECORD_APPROVED',
         to: input.to,
+        subject: rendered.subject,
+        text: rendered.text,
         sentAt: new Date(),
       });
     }
@@ -55,9 +68,12 @@ export class ConsoleMailService extends MailService {
   sendRecordReturned(input: SendRecordReturnedInput): Promise<void> {
     this.logger.log(`Dispatched return notification [recordType=${input.recordType}]`);
     if (this.config.nodeEnv !== 'production') {
+      const rendered = renderRecordReturnedTemplate(input);
       this.record({
         kind: 'RECORD_RETURNED',
         to: input.to,
+        subject: rendered.subject,
+        text: rendered.text,
         reason: input.reason,
         sentAt: new Date(),
       });

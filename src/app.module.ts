@@ -20,7 +20,9 @@ import { JobsModule } from './jobs/jobs.module';
 import { ListsModule } from './lists/lists.module';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RecordsModule } from './records/records.module';
 import { SettingsModule } from './settings/settings.module';
+import { SignupModule } from './signup/signup.module';
 import { StorageModule } from './storage/storage.module';
 
 function matchesBucket(expected: RateLimitBucket) {
@@ -59,6 +61,12 @@ function matchesBucket(expected: RateLimitBucket) {
             ttl: config.throttleAuthSensitiveTtlMs,
             skipIf: matchesBucket('sensitive'),
           },
+          {
+            name: 'idCheck',
+            limit: config.throttleIdCheckLimit,
+            ttl: config.throttleIdCheckTtlMs,
+            skipIf: matchesBucket('idCheck'),
+          },
         ],
       }),
     }),
@@ -72,6 +80,8 @@ function matchesBucket(expected: RateLimitBucket) {
     SettingsModule,
     AuditModule,
     HealthModule,
+    SignupModule,
+    RecordsModule,
   ],
   providers: [
     {

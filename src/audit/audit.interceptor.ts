@@ -118,6 +118,20 @@ export class AuditInterceptor implements NestInterceptor {
     if (request.path.includes('/auth/')) {
       return { entity: 'Auth', idParam: 'id' };
     }
+    if (request.path.includes('/me/claim')) {
+      return { entity: 'Claim', idParam: 'id' };
+    }
+    if (request.path.includes('/me/')) {
+      const authReq = request as AuthenticatedRequest;
+      const entity = authReq.user?.role === 'STAFF' ? 'Staff' : 'Student';
+      return { entity, idParam: 'id' };
+    }
+    if (request.path.includes('/students')) {
+      return { entity: 'Student', idParam: 'id' };
+    }
+    if (request.path.includes('/staff')) {
+      return { entity: 'Staff', idParam: 'id' };
+    }
 
     const segment = request.path.split('/').filter(Boolean).slice(2, 3)[0] ?? 'Unknown';
     return { entity: segment, idParam: 'id' };
@@ -125,10 +139,13 @@ export class AuditInterceptor implements NestInterceptor {
 
   private async fetchBeforeSnapshot(
     info: { entity: string; idParam: string; listType?: string },
-    request: Request,
+    request: AuthenticatedRequest,
   ): Promise<unknown> {
     const method = request.method.toUpperCase();
-    const id = paramString(request, info.idParam);
+    let id = paramString(request, info.idParam);
+    if (!id && request.path.includes('/me/') && !request.path.includes('/me/claim')) {
+      id = request.user?.studentId ?? request.user?.staffId ?? undefined;
+    }
 
     try {
       if (info.entity === 'Setting') {
@@ -151,7 +168,14 @@ export class AuditInterceptor implements NestInterceptor {
         return null;
       }
 
-      if (method === 'POST' && !request.path.includes('/set-current')) {
+      const postMutatesExisting =
+        request.path.includes('/set-current') ||
+        request.path.endsWith('/approve') ||
+        request.path.endsWith('/return') ||
+        request.path.endsWith('/submit') ||
+        request.path.endsWith('/photo/confirm');
+
+      if (method === 'POST' && !postMutatesExisting) {
         return null;
       }
 
@@ -208,6 +232,9 @@ export class AuditInterceptor implements NestInterceptor {
     const paramVal = paramString(request, info.idParam);
     if (paramVal && paramVal.length > 0) {
       return paramVal;
+    }
+    if (request.path.includes('/me/') && !request.path.includes('/me/claim')) {
+      return request.user?.studentId ?? request.user?.staffId ?? request.user?.id ?? null;
     }
     return request.user?.id ?? extractNestedUserId(responseBody);
   }

@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { ExportJobHandler } from '../records/export-job.handler';
 import { TestJobHandler } from './handlers/test-job.handler';
 import { InternalController } from './internal.controller';
 import { JobQueue } from './job-queue.interface';
@@ -13,10 +14,14 @@ import { ProgressionSchedulerService } from './progression-scheduler.service';
   providers: [
     JobWakeService,
     TestJobHandler,
+    ExportJobHandler,
     {
       provide: JOB_HANDLERS,
-      inject: [TestJobHandler],
-      useFactory: (testHandler: TestJobHandler) => [testHandler],
+      inject: [TestJobHandler, ExportJobHandler],
+      useFactory: (testHandler: TestJobHandler, exportHandler: ExportJobHandler) => [
+        testHandler,
+        exportHandler,
+      ],
     },
     JobWorker,
     PostgresJobQueue,
