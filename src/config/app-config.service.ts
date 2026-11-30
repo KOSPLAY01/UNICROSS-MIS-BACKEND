@@ -204,4 +204,24 @@ export class AppConfigService {
   get throttleAuthSensitiveTtlMs(): number {
     return this.config.get('THROTTLE_AUTH_SENSITIVE_TTL_MS', { infer: true });
   }
+
+  get throttleIdCheckLimit(): number {
+    return this.config.get('THROTTLE_ID_CHECK_LIMIT', { infer: true });
+  }
+
+  get throttleIdCheckTtlMs(): number {
+    return this.config.get('THROTTLE_ID_CHECK_TTL_MS', { infer: true });
+  }
+
+  get photoSignedUrlTtlSeconds(): number {
+    return this.config.get('PHOTO_SIGNED_URL_TTL_SECONDS', { infer: true });
+  }
+
+  get verifyPhotoSignedUrlTtlSeconds(): number {
+    return this.config.get('VERIFY_PHOTO_SIGNED_URL_TTL_SECONDS', { infer: true });
+  }
+
+  get downloadSignedUrlTtlSeconds(): number {
+    return this.config.get('DOWNLOAD_SIGNED_URL_TTL_SECONDS', { infer: true });
+  }
 }
