@@ -1,0 +1,95 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { AuditInterceptor } from './audit/audit.interceptor';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { CommonModule } from './common/common.module';
+import { RATE_LIMIT_BUCKET_KEY, RateLimitBucket } from './common/decorators/rate-limit.decorator';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+import { buildPinoConfig } from './common/logger/logger.config';
+import { AppConfigModule } from './config/app-config.module';
+import { AppConfigService } from './config/app-config.service';
+import { HealthModule } from './health/health.module';
+import { JobsModule } from './jobs/jobs.module';
+import { ListsModule } from './lists/lists.module';
+import { MailModule } from './mail/mail.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { SettingsModule } from './settings/settings.module';
+import { StorageModule } from './storage/storage.module';
+
+function matchesBucket(expected: RateLimitBucket) {
+  return (context: { getHandler: () => object; getClass: () => object }): boolean => {
+    const bucket =
+      (Reflect.getMetadata(RATE_LIMIT_BUCKET_KEY, context.getHandler()) as
+        RateLimitBucket | undefined) ??
+      (Reflect.getMetadata(RATE_LIMIT_BUCKET_KEY, context.getClass()) as
+        RateLimitBucket | undefined);
+    return bucket !== expected;
+  };
+}
+
+@Module({
+  imports: [
+    AppConfigModule,
+    LoggerModule.forRootAsync({
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => buildPinoConfig(config.logLevel, config.nodeEnv),
+    }),
+    ScheduleModule.forRoot(),
+    EventEmitterModule.forRoot(),
+    ThrottlerModule.forRootAsync({
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => ({
+        throttlers: [
+          {
+            name: 'login',
+            limit: config.throttleLoginLimit,
+            ttl: config.throttleLoginTtlMs,
+            skipIf: matchesBucket('login'),
+          },
+          {
+            name: 'sensitive',
+            limit: config.throttleAuthSensitiveLimit,
+            ttl: config.throttleAuthSensitiveTtlMs,
+            skipIf: matchesBucket('sensitive'),
+          },
+        ],
+      }),
+    }),
+    CommonModule,
+    PrismaModule,
+    StorageModule,
+    MailModule,
+    JobsModule,
+    AuthModule,
+    ListsModule,
+    SettingsModule,
+    AuditModule,
+    HealthModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: AppThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditInterceptor,
+    },
+  ],
+})
+export class AppModule {}
