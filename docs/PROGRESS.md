@@ -1,0 +1,73 @@
+# PROGRESS
+
+Status: Phase 1 complete (awaiting live Render deploy check / Phase 2 start). Tick a deliverable only when its test or command passes. Assumptions and questions go in the sections at the bottom.
+
+## Phase 1: Foundation
+- [x] P1-01 Scaffold, tooling, README, .env.example, render.yaml (no Docker per user instruction)
+- [x] P1-02 Prisma schema, initial migration, seed
+- [x] P1-03 Common layer
+- [x] P1-04 Jobs worker, scheduler, optional QStash schedules
+- [x] P1-05 Auth module
+- [x] P1-06 Lists, entry rules, sessions, rank aliases, settings
+- [x] P1-07 Audit log endpoint and interceptor
+- [x] P1-08 Health endpoints
+- [x] P1-09 Swagger complete, openapi:export
+- [x] P1-10 Tests and gate
+
+## Phase 2: Sign-up and records
+- [ ] P2-01 Sign-up options and ID check
+- [ ] P2-02 My profile: draft save and submit
+- [ ] P2-03 Photo upload pipeline (owner and admin)
+- [ ] P2-04 Claim an imported record
+- [ ] P2-05 Admin students and staff: list, filters, create, edit, status
+- [ ] P2-06 Approval workflow: approve, return, bulk approve
+- [ ] P2-07 Export through jobs, job status endpoint
+- [ ] P2-08 Notifications by email
+- [ ] P2-09 Tests and gate
+
+## Phase 3: Import and levels
+- [ ] P3-01 Import templates
+- [ ] P3-02 Import upload, parse, clean, validate, preview
+- [ ] P3-03 Import commit, report, idempotency
+- [ ] P3-04 Manual level controls and history
+- [ ] P3-05 Automatic yearly progression, preview, run, undo
+- [ ] P3-06 Extra-year handling
+- [ ] P3-07 Tests and gate
+
+## Phase 4: ID cards
+- [ ] P4-01 Card issuing, numbering, backfill
+- [ ] P4-02 Virtual card endpoint
+- [ ] P4-03 QR generation
+- [ ] P4-04 Card PDF (front and back)
+- [ ] P4-05 Single and batch printing, print log
+- [ ] P4-06 Revoke, reissue, deactivate effect
+- [ ] P4-07 Public verify endpoint
+- [ ] P4-08 Tests and gate
+
+## Phase 5: Hardening
+- [ ] P5-01 Dashboard summary
+- [ ] P5-02 Audit log filters and record history
+- [ ] P5-03 Authorization matrix and IDOR tests
+- [ ] P5-04 Security review and fixes
+- [ ] P5-05 Performance and load tests at test scale
+- [ ] P5-06 Ops documentation
+- [ ] P5-07 Final OpenAPI export, end-to-end smoke test, final report
+
+## Assumptions
+- **No Docker setup:** User explicitly requested not to use Docker, so `docker-compose.yml` was omitted and local development/test runs use a local PostgreSQL 18 cluster (`.pgdata` on port `5433`).
+- **Auth & security defaults:** Passwords require minimum length 8 and reject a built-in common-password blocklist; 6-digit email verification and password reset codes use HMAC-SHA256 (`CODE_HMAC_SECRET`), expire in 10 minutes, and lock out after 5 invalid attempts; failed logins lock out after 5 consecutive failures for 15 minutes; refresh tokens are stored hashed in `RefreshToken` (`JWT_REFRESH_TTL_DAYS=7`) with reuse detection revoking the token family.
+- **QStash fallback:** When `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY` are unset, `POST /api/v1/internal/progression/nightly` returns `503 Service Unavailable`; the in-process `@nestjs/schedule` cron and boot/hourly catch-up handle scheduling standalone.
+- **Neon Object Storage defaults:** When Neon injects `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` without explicit `S3_BUCKET`, `AppConfigService` defaults `s3Bucket` to `'uploads'` (matching `neon.ts`) and forces `forcePathStyle: true`.
+- **Test env isolation:** Under `NODE_ENV=test`, `AppConfigModule` loads `.env.test` only (never falling back to `.env`), and `loadTestEnv()` clears `AWS_*`, `DATABASE_URL_UNPOOLED`, and `NEON_*` keys so E2E tests always run against the local test database and `InMemoryStorageService`.
+- **Phase 1 DB reset gate with Neon `.env`:** Because `.env` now targets the live Neon `production` branch (`neondb`), destructive `prisma migrate reset` was skipped on `.env`; migrations (`pnpm prisma migrate deploy`) and seeding (`pnpm prisma db seed`) succeeded on Neon `neondb`, while local `unicross_mis_test` tests verify schema and double-seed idempotency.
+
+## Questions
+- Live Render service URL (plus production `CORS_ORIGINS`, `APP_BASE_URL`, `VERIFY_BASE_URL`, SMTP, and `QSTASH_*` values from `docs/BRIEF.md` section 10) for remote Render smoke check (`deployed check pending`).
+
+## Decisions log
+- **Prisma 7 & Neon driver:** Kept `prisma.config.ts` (`DATABASE_URL_UNPOOLED || DIRECT_URL || DATABASE_URL`) and `@prisma/adapter-pg` with `pg.Pool` (`max: 10`, `idleTimeoutMillis: 30000`, `connectionTimeoutMillis: 15000`, idle `'error'` handler) for long-running NestJS/Render runtime against pooled `DATABASE_URL`.
+- **Neon IaC & wiring:** Initialized `neon.ts` (`damp-firefly-67203495`, branch `production`, `postgres` + private `uploads` bucket), wired `S3StorageService` with `requestChecksumCalculation: 'WHEN_REQUIRED'`, `responseChecksumValidation: 'WHEN_REQUIRED'`, and a `5000ms` `HeadBucketCommand` abort signal for fast `/health/ready` failures.
+- **JobWorker latency resilience:** Set `{ maxWait: 10000, timeout: 10000 }` on `JobWorker.claimNextJob` transactions and added a `catch` block in `JobWorker.drainQueue()` so transient remote Postgres latency never crashes the process.
+- **NestJS 12 ESM & Jest 30:** Configured `node --experimental-vm-modules` in `package.json` test scripts and updated `scripts/export-openapi.ts` (`pnpm openapi:export`) to run `nest build` first and load compiled `dist/` modules so `emitDecoratorMetadata` and `@nestjs/swagger` plugin metadata are preserved.
+- **Nigerian states & LGAs seed:** Verified 36 states + FCT + 774 LGAs in `prisma/seed-data/ng-states-lgas.json` (fixed `Kastina` -> `Katsina` typo and 8 duplicate-slash LGA names).
+- **Schema completeness:** Included `RefreshToken`, `CardCounter`, and `StaffQualification.rawText` in initial migration `20261130113152_init` to avoid breaking edits across Phase 1–4.
