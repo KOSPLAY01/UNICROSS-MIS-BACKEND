@@ -1,0 +1,8 @@
+allowBuilds:
+  "@prisma/engines": true
+  "@parcel/watcher": false
+  "@scarf/scarf": false
+  argon2: true
+  esbuild: true
+  prisma: true
+  sharp: true

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+src/generated/
+coverage/
+*.tsbuildinfo
+.env
+.env.local
+.env.test
+.pgdata/
+tmp/
+*.log
+.DS_Store
+.neon
