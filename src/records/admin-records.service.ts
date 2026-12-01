@@ -55,10 +55,17 @@ import {
 import { RecordValidationService } from './record-validation.service';
 
 export const RECORD_APPROVED_EVENT = 'record.approved';
+export const RECORDS_APPROVED_BATCH_EVENT = 'records.approved.batch';
 
 export interface RecordApprovedEventPayload {
   holderType: HolderType;
   recordId: string;
+  approvedById: string;
+}
+
+export interface RecordsApprovedBatchEventPayload {
+  holderType: HolderType;
+  recordIds: string[];
   approvedById: string;
 }
 

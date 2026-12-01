@@ -8,7 +8,6 @@ import { nanoid } from 'nanoid';
 import { buildPaginatedResult, PaginatedResult } from '../common/pagination/pagination.dto';
 import { AppConfigService } from '../config/app-config.service';
 import { ImportStage, JobStatus, JobType } from '../generated/prisma/client';
-import { JobQueue } from '../jobs/job-queue.interface';
 import { JobWakeService } from '../jobs/job-wake.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -30,7 +29,6 @@ export class ImportsService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly config: AppConfigService,
-    private readonly jobQueue: JobQueue,
     private readonly jobWake: JobWakeService,
   ) {}
 
@@ -177,23 +175,28 @@ export class ImportsService {
       });
     }
 
-    const commitJob = await this.jobQueue.enqueue(
-      JobType.IMPORT,
-      {
-        action: 'COMMIT',
-        importJobId: importJob.id,
-        skipErrors: Boolean(dto.skipErrors),
-      },
-      {
-        createdById: adminId,
-        totalCount: importJob.readyCount + importJob.warningCount,
-      },
-    );
-
-    await this.prisma.importJob.update({
-      where: { id: importJob.id },
-      data: { stage: ImportStage.COMMITTING },
+    const commitJob = await this.prisma.$transaction(async (tx) => {
+      const createdJob = await tx.job.create({
+        data: {
+          type: JobType.IMPORT,
+          status: JobStatus.PENDING,
+          payload: {
+            action: 'COMMIT',
+            importJobId: importJob.id,
+            skipErrors: Boolean(dto.skipErrors),
+          },
+          totalCount: importJob.readyCount + importJob.warningCount,
+          createdById: adminId,
+        },
+      });
+      await tx.importJob.update({
+        where: { id: importJob.id },
+        data: { stage: ImportStage.COMMITTING },
+      });
+      return createdJob;
     });
+
+    this.jobWake.notify();
 
     return {
       jobId: commitJob.id,

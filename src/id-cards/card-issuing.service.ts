@@ -7,6 +7,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   RECORD_APPROVED_EVENT,
   RecordApprovedEventPayload,
+  RECORDS_APPROVED_BATCH_EVENT,
+  RecordsApprovedBatchEventPayload,
 } from '../records/admin-records.service';
 import { computeStudentCardExpiryYear, formatCardNumber } from './card-status.util';
 
@@ -30,6 +32,126 @@ export class CardIssuingService {
   @OnEvent(RECORD_APPROVED_EVENT)
   async handleRecordApproved(payload: RecordApprovedEventPayload): Promise<void> {
     await this.issueActiveCardIfMissing(payload.holderType, payload.recordId);
+  }
+
+  @OnEvent(RECORDS_APPROVED_BATCH_EVENT)
+  async handleRecordsApprovedBatch(payload: RecordsApprovedBatchEventPayload): Promise<void> {
+    await this.issueActiveCardsBatchIfMissing(payload.holderType, payload.recordIds);
+  }
+
+  async issueActiveCardsBatchIfMissing(
+    holderType: HolderType,
+    recordIds: string[],
+  ): Promise<number> {
+    const uniqueIds = Array.from(new Set(recordIds));
+    if (uniqueIds.length === 0) return 0;
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const now = this.clock.now();
+
+        if (holderType === HolderType.STUDENT) {
+          const existing = await tx.idCard.findMany({
+            where: {
+              status: CardStatus.ACTIVE,
+              studentId: { in: uniqueIds },
+            },
+            select: { studentId: true },
+          });
+          const existingSet = new Set(existing.map((e) => e.studentId).filter(Boolean));
+          const missingIds = uniqueIds.filter((id) => !existingSet.has(id));
+          if (missingIds.length === 0) return 0;
+
+          const students = await tx.student.findMany({
+            where: {
+              id: { in: missingIds },
+              status: RecordStatus.APPROVED,
+            },
+            select: {
+              id: true,
+              programmeId: true,
+              entryModeId: true,
+              entrySession: { select: { startYear: true } },
+            },
+          });
+          if (students.length === 0) return 0;
+
+          const progIds = Array.from(
+            new Set(students.map((s) => s.programmeId).filter((v): v is string => Boolean(v))),
+          );
+          const rules =
+            progIds.length > 0
+              ? await tx.programmeEntryRule.findMany({
+                  where: { programmeId: { in: progIds } },
+                })
+              : [];
+          const ruleMap = new Map(rules.map((r) => [`${r.programmeId}:${r.entryModeId}`, r]));
+
+          const startSeq = await this.allocateSequenceRange(
+            tx,
+            HolderType.STUDENT,
+            students.length,
+          );
+          const data: Prisma.IdCardCreateManyInput[] = students.map((student, idx) => {
+            const rule =
+              student.programmeId && student.entryModeId
+                ? ruleMap.get(`${student.programmeId}:${student.entryModeId}`)
+                : undefined;
+            const expiryYear = computeStudentCardExpiryYear({
+              entrySessionStartYear: student.entrySession?.startYear,
+              durationYears: rule?.durationYears,
+            });
+            return {
+              holderType: HolderType.STUDENT,
+              studentId: student.id,
+              cardNumber: formatCardNumber(HolderType.STUDENT, startSeq + idx),
+              token: nanoid(21),
+              status: CardStatus.ACTIVE,
+              issuedAt: now,
+              expiryYear,
+            };
+          });
+
+          await tx.idCard.createMany({ data });
+          return data.length;
+        }
+
+        const existing = await tx.idCard.findMany({
+          where: {
+            status: CardStatus.ACTIVE,
+            staffId: { in: uniqueIds },
+          },
+          select: { staffId: true },
+        });
+        const existingSet = new Set(existing.map((e) => e.staffId).filter(Boolean));
+        const missingIds = uniqueIds.filter((id) => !existingSet.has(id));
+        if (missingIds.length === 0) return 0;
+
+        const staffList = await tx.staff.findMany({
+          where: {
+            id: { in: missingIds },
+            status: RecordStatus.APPROVED,
+          },
+          select: { id: true },
+        });
+        if (staffList.length === 0) return 0;
+
+        const startSeq = await this.allocateSequenceRange(tx, HolderType.STAFF, staffList.length);
+        const data: Prisma.IdCardCreateManyInput[] = staffList.map((staff, idx) => ({
+          holderType: HolderType.STAFF,
+          staffId: staff.id,
+          cardNumber: formatCardNumber(HolderType.STAFF, startSeq + idx),
+          token: nanoid(21),
+          status: CardStatus.ACTIVE,
+          issuedAt: now,
+          expiryYear: null,
+        }));
+
+        await tx.idCard.createMany({ data });
+        return data.length;
+      },
+      { maxWait: 10000, timeout: 30000 },
+    );
   }
 
   async issueActiveCardIfMissing(holderType: HolderType, recordId: string): Promise<IdCard | null> {
@@ -124,6 +246,14 @@ export class CardIssuingService {
     tx: Prisma.TransactionClient,
     holderType: HolderType,
   ): Promise<number> {
+    return this.allocateSequenceRange(tx, holderType, 1);
+  }
+
+  async allocateSequenceRange(
+    tx: Prisma.TransactionClient,
+    holderType: HolderType,
+    count: number,
+  ): Promise<number> {
     const prefix = holderType === HolderType.STUDENT ? 'UCS' : 'UCT';
     await tx.cardCounter.createMany({
       data: [{ prefix, lastValue: 0 }],
@@ -131,10 +261,10 @@ export class CardIssuingService {
     });
     const updated = await tx.cardCounter.update({
       where: { prefix },
-      data: { lastValue: { increment: 1 } },
+      data: { lastValue: { increment: count } },
       select: { lastValue: true },
     });
-    return updated.lastValue;
+    return updated.lastValue - count + 1;
   }
 
   async backfillMissingCards(): Promise<BackfillCardsResult> {
