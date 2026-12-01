@@ -73,9 +73,9 @@ export const CARD_LAYOUT = {
 
   back: {
     paddingX: mm(4),
-    stripeYFromTop: mm(14),
-    stripeHeight: mm(6),
-    headingYFromTop: mm(8),
+    stripeYFromTop: mm(15.5),
+    stripeHeight: mm(4.5),
+    headingYFromTop: mm(7.5),
     cardNumberYFromTop: mm(25),
     addressYFromTop: mm(35),
     returnTextYFromTop: mm(55),
