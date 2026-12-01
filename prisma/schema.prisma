@@ -1,11 +1,13 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [pg_trgm]
 }
 
 enum Role {
@@ -471,6 +473,12 @@ model Student {
   @@index([extraYears])
   @@index([stateId])
   @@index([entrySessionId])
+  @@index([firstName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Student_firstName_trgm_idx")
+  @@index([middleName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Student_middleName_trgm_idx")
+  @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Student_lastName_trgm_idx")
+  @@index([matricNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "Student_matricNumber_trgm_idx")
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "Student_phone_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "Student_email_trgm_idx")
 }
 
 model Guardian {
@@ -543,6 +551,12 @@ model Staff {
   @@index([phone])
   @@index([email])
   @@index([createdAt])
+  @@index([firstName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_firstName_trgm_idx")
+  @@index([otherNames(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_otherNames_trgm_idx")
+  @@index([surname(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_surname_trgm_idx")
+  @@index([computerNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_computerNumber_trgm_idx")
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_phone_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_email_trgm_idx")
 }
 
 model StaffQualification {
@@ -650,6 +664,7 @@ model IdCard {
   @@index([staffId, status])
   @@index([status])
   @@index([issuedAt])
+  @@index([cardNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "IdCard_cardNumber_trgm_idx")
 }
 
 model IdCardPrint {
