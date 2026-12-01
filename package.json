@@ -27,6 +27,7 @@
     "openapi:export": "nest build && tsx scripts/export-openapi.ts",
     "qstash:setup": "tsx scripts/qstash-setup.ts",
     "card:backfill": "tsx scripts/backfill-cards.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
     "seed:scale": "tsx scripts/seed-scale.ts",
     "load:test": "tsx scripts/load-test.ts"
   },
