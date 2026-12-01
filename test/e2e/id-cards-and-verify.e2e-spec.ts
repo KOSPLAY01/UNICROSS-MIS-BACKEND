@@ -520,7 +520,10 @@ describe('ID Cards, Printing, Revoke/Reissue & Public Verify (e2e)', () => {
       `cards/batches/${batchId}.pdf`,
     );
 
-    const batchPdfBuf = await ctx.storage.getObjectBuffer(batchState!.fileKey!);
+    if (!batchState?.fileKey) {
+      throw new Error('Expected batchState.fileKey to be populated');
+    }
+    const batchPdfBuf = await ctx.storage.getObjectBuffer(batchState.fileKey);
     const mergedDoc = await PDFDocument.load(batchPdfBuf);
     expect(mergedDoc.getPageCount()).toBe(398); // 199 cards x 2 pages
     expect(await ctx.prisma.idCardPrint.count({ where: { batchId } })).toBe(199);

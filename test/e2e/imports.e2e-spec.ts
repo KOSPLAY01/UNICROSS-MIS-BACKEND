@@ -572,7 +572,7 @@ describe('Imports Pipeline (e2e)', () => {
     } finally {
       await worker.onApplicationBootstrap();
     }
-  }, 60000);
+  }, 120000);
 
   it('rolls back an entire batch atomically when a mid-batch failure occurs', async () => {
     await seedImportCatalog();

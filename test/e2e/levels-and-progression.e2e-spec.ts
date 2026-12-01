@@ -142,6 +142,7 @@ describe('Manual Levels, Extra Years & Yearly Progression (e2e)', () => {
       .set('Authorization', `Bearer ${admin.accessToken}`)
       .send({ action: 'increment', reason: 'Manual bump' })
       .expect(200);
+    ctx.clock.setNow(new Date(ctx.clock.now().getTime() + 1000));
     await request(ctx.server)
       .patch(`/api/v1/students/${st1.id}/level`)
       .set('Authorization', `Bearer ${admin.accessToken}`)
@@ -154,6 +155,7 @@ describe('Manual Levels, Extra Years & Yearly Progression (e2e)', () => {
       .expect(400);
 
     // Set level 300, reject 500 (above finalLevel=400)
+    ctx.clock.setNow(new Date(ctx.clock.now().getTime() + 1000));
     await request(ctx.server)
       .patch(`/api/v1/students/${st1.id}/level`)
       .set('Authorization', `Bearer ${admin.accessToken}`)
@@ -378,6 +380,7 @@ describe('Manual Levels, Extra Years & Yearly Progression (e2e)', () => {
     expect(draftAfter.level).toBe(100);
 
     // Adjust one promoted student manually so their latest LevelHistory is MANUAL (must NOT revert on undo!)
+    ctx.clock.setNow(new Date(ctx.clock.now().getTime() + 1000));
     const manualStu = await ctx.prisma.student.findUniqueOrThrow({
       where: { matricNumber: 'UNI/CHK/0001' },
     });
