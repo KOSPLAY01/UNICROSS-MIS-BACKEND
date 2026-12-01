@@ -114,3 +114,10 @@ pnpm qstash:setup
    - `GET https://<your-service>.onrender.com/api/v1/health/ready` returns `200`.
    - `GET https://<your-service>.onrender.com/api/docs` prompts for Basic Auth in production and loads Swagger UI.
    - `POST https://<your-service>.onrender.com/api/v1/auth/login` authenticates the seeded admin.
+
+---
+
+## Further Documentation
+- [Operations & Deployment Runbook](docs/OPERATIONS.md) (environment variables, Render Free vs Starter, QStash, bucket CORS, Neon PITR backups, secret rotation, `pnpm card:backfill`, `pnpm admin:create`, troubleshooting)
+- [Security Review & Checklist](docs/SECURITY.md)
+- [Performance & Load Test Report](docs/PERFORMANCE.md)
