@@ -1,9 +1,51 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { buildPaginatedResult, PaginatedResult } from '../common/pagination/pagination.dto';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { sanitizeAuditValue } from './audit-sanitizer';
-import { AuditLogItemDto, AuditLogsQueryDto } from './dto/audit-log.dto';
+import { AuditLogItemDto, AuditLogsQueryDto, RecordHistoryQueryDto } from './dto/audit-log.dto';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const ENTITY_ALIASES: Record<string, string> = {
+  student: 'Student',
+  students: 'Student',
+  staff: 'Staff',
+  'id-card': 'IdCard',
+  'id-cards': 'IdCard',
+  idcard: 'IdCard',
+  idcards: 'IdCard',
+  campus: 'Campus',
+  campuses: 'Campus',
+  orgunit: 'OrgUnit',
+  'org-unit': 'OrgUnit',
+  faculty: 'OrgUnit',
+  faculties: 'OrgUnit',
+  department: 'OrgUnit',
+  departments: 'OrgUnit',
+  programme: 'Programme',
+  programmes: 'Programme',
+  rank: 'Rank',
+  ranks: 'Rank',
+  staffcategory: 'StaffCategory',
+  'staff-category': 'StaffCategory',
+  'staff-categories': 'StaffCategory',
+  entrymode: 'EntryMode',
+  'entry-mode': 'EntryMode',
+  'entry-modes': 'EntryMode',
+  academicsession: 'AcademicSession',
+  session: 'AcademicSession',
+  sessions: 'AcademicSession',
+  setting: 'Setting',
+  settings: 'Setting',
+  importjob: 'ImportJob',
+  import: 'ImportJob',
+  imports: 'ImportJob',
+  progressionrun: 'ProgressionRun',
+  progression: 'ProgressionRun',
+  idcardbatch: 'IdCardBatch',
+  batch: 'IdCardBatch',
+};
 
 @Injectable()
 export class AuditService {
@@ -40,41 +82,151 @@ export class AuditService {
   }
 
   async findAll(query: AuditLogsQueryDto): Promise<PaginatedResult<AuditLogItemDto>> {
-    const where: Prisma.AuditLogWhereInput = {};
+    const andConditions: Prisma.AuditLogWhereInput[] = [];
 
-    if (query.userId) where.userId = query.userId;
+    if (query.userId) andConditions.push({ userId: query.userId });
+    if (query.method) {
+      andConditions.push({ action: { startsWith: `${query.method} ` } });
+    }
     if (query.action) {
-      where.action = { contains: query.action.trim(), mode: 'insensitive' };
+      andConditions.push({ action: { contains: query.action.trim(), mode: 'insensitive' } });
     }
     if (query.entity) {
-      where.entity = { equals: query.entity.trim(), mode: 'insensitive' };
+      andConditions.push({ entity: { equals: query.entity.trim(), mode: 'insensitive' } });
     }
     if (query.entityId) {
-      where.entityId = query.entityId.trim();
+      andConditions.push({ entityId: query.entityId.trim() });
+    }
+    if (query.ip) {
+      andConditions.push({ ip: { contains: query.ip.trim(), mode: 'insensitive' } });
+    }
+    if (query.q?.trim()) {
+      const q = query.q.trim();
+      andConditions.push({
+        OR: [
+          { action: { contains: q, mode: 'insensitive' } },
+          { entity: { contains: q, mode: 'insensitive' } },
+          { entityId: { contains: q, mode: 'insensitive' } },
+          { ip: { contains: q, mode: 'insensitive' } },
+          { user: { email: { contains: q, mode: 'insensitive' } } },
+        ],
+      });
     }
 
     if (query.from || query.to) {
-      where.createdAt = {};
+      const createdAt: Prisma.DateTimeFilter = {};
       if (query.from) {
-        where.createdAt.gte = parseDateBoundary(query.from, 'start');
+        createdAt.gte = parseDateBoundary(query.from, 'start');
       }
       if (query.to) {
-        where.createdAt.lte = parseDateBoundary(query.to, 'end');
+        createdAt.lte = parseDateBoundary(query.to, 'end');
       }
+      andConditions.push({ createdAt });
     }
 
+    const where: Prisma.AuditLogWhereInput =
+      andConditions.length > 0 ? { AND: andConditions } : {};
+
     const skip = (query.page - 1) * query.limit;
-    const [data, total] = await Promise.all([
+    const orderDirection = query.sortOrder ?? 'desc';
+    const [rows, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: orderDirection }, { id: orderDirection }],
         skip,
         take: query.limit,
+        include: {
+          user: { select: { email: true } },
+        },
       }),
       this.prisma.auditLog.count({ where }),
     ]);
 
-    return buildPaginatedResult(data, total, query.page, query.limit);
+    return buildPaginatedResult(
+      rows.map((r) => ({
+        id: r.id,
+        userId: r.userId,
+        userEmail: r.user?.email ?? null,
+        action: r.action,
+        entity: r.entity,
+        entityId: r.entityId,
+        before: r.before,
+        after: r.after,
+        ip: r.ip,
+        userAgent: r.userAgent,
+        createdAt: r.createdAt,
+      })),
+      total,
+      query.page,
+      query.limit,
+    );
+  }
+
+  async getRecordHistory(
+    rawEntity: string,
+    id: string,
+    query: RecordHistoryQueryDto,
+  ): Promise<PaginatedResult<AuditLogItemDto>> {
+    const canonicalEntity = ENTITY_ALIASES[rawEntity.trim().toLowerCase()];
+    if (!canonicalEntity) {
+      throw new BadRequestException(`Unsupported audit history entity "${rawEntity}"`);
+    }
+
+    if (canonicalEntity !== 'Setting' && !UUID_REGEX.test(id)) {
+      throw new BadRequestException(`Invalid UUID "${id}" for entity ${canonicalEntity}`);
+    }
+
+    const exists = await this.verifyTargetExists(canonicalEntity, id);
+    if (!exists) {
+      throw new NotFoundException(`${canonicalEntity} record not found`);
+    }
+
+    return this.findAll({
+      entity: canonicalEntity,
+      entityId: id,
+      action: query.action,
+      userId: query.userId,
+      from: query.from,
+      to: query.to,
+      sortOrder: query.order ?? 'asc',
+      page: query.page,
+      limit: query.limit,
+    });
+  }
+
+  private async verifyTargetExists(entity: string, id: string): Promise<boolean> {
+    switch (entity) {
+      case 'Student':
+        return (await this.prisma.student.count({ where: { id } })) > 0;
+      case 'Staff':
+        return (await this.prisma.staff.count({ where: { id } })) > 0;
+      case 'IdCard':
+        return (await this.prisma.idCard.count({ where: { id } })) > 0;
+      case 'Campus':
+        return (await this.prisma.campus.count({ where: { id } })) > 0;
+      case 'OrgUnit':
+        return (await this.prisma.orgUnit.count({ where: { id } })) > 0;
+      case 'Programme':
+        return (await this.prisma.programme.count({ where: { id } })) > 0;
+      case 'Rank':
+        return (await this.prisma.rank.count({ where: { id } })) > 0;
+      case 'StaffCategory':
+        return (await this.prisma.staffCategory.count({ where: { id } })) > 0;
+      case 'EntryMode':
+        return (await this.prisma.entryMode.count({ where: { id } })) > 0;
+      case 'AcademicSession':
+        return (await this.prisma.academicSession.count({ where: { id } })) > 0;
+      case 'ImportJob':
+        return (await this.prisma.importJob.count({ where: { id } })) > 0;
+      case 'ProgressionRun':
+        return (await this.prisma.progressionRun.count({ where: { id } })) > 0;
+      case 'IdCardBatch':
+        return (await this.prisma.idCardBatch.count({ where: { id } })) > 0;
+      case 'Setting':
+        return id === 'progression';
+      default:
+        return false;
+    }
   }
 }
 

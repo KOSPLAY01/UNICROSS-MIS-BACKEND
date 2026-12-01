@@ -184,6 +184,8 @@ export class AuditInterceptor implements NestInterceptor {
         request.path.includes('/set-current') ||
         request.path.endsWith('/approve') ||
         request.path.endsWith('/return') ||
+        request.path.endsWith('/deactivate') ||
+        request.path.endsWith('/reactivate') ||
         request.path.endsWith('/submit') ||
         request.path.endsWith('/photo/confirm') ||
         request.path.endsWith('/hold-back') ||
