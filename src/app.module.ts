@@ -15,6 +15,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { buildPinoConfig } from './common/logger/logger.config';
 import { AppConfigModule } from './config/app-config.module';
 import { AppConfigService } from './config/app-config.service';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { HealthModule } from './health/health.module';
 import { IdCardsModule } from './id-cards/id-cards.module';
 import { ImportsModule } from './imports/imports.module';
@@ -85,6 +86,7 @@ function matchesBucket(expected: RateLimitBucket) {
     StorageModule,
     MailModule,
     SettingsModule,
+    DashboardModule,
     ProgressionModule,
     ImportsModule,
     IdCardsModule,
