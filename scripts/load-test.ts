@@ -35,6 +35,17 @@ async function runSingleBenchmark(opts: {
   durationSec: number;
   connections: number;
 }): Promise<EndpointLoadSummary> {
+  // Warm up concurrent connection pool sockets, route JIT, and query plan before timed measurement.
+  await Promise.all(
+    Array.from({ length: opts.connections }, () =>
+      fetch(opts.url, {
+        method: opts.method ?? 'GET',
+        headers: opts.headers,
+        body: opts.body,
+      }).catch(() => undefined),
+    ),
+  );
+
   const result = await autocannon({
     url: opts.url,
     method: opts.method ?? 'GET',
@@ -124,6 +135,9 @@ export async function runLoadSuite(options: LoadSuiteOptions): Promise<EndpointL
       connections: options.smoke ? 2 : 4,
     }),
   );
+
+  // Let Argon2 worker threads and GC settle before benchmarking read endpoints
+  await new Promise((r) => setTimeout(r, 200));
 
   summaries.push(
     await runSingleBenchmark({
