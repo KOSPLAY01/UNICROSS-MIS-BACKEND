@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { CardBatchJobHandler } from '../id-cards/card-batch-job.handler';
 import { ImportJobHandler } from '../imports/import-job.handler';
 import { ImportsModule } from '../imports/imports.module';
 import { LevelBulkJobHandler } from '../levels/level-bulk-job.handler';
@@ -23,13 +24,20 @@ import { ProgressionSchedulerService } from './progression-scheduler.service';
     LevelBulkJobHandler,
     {
       provide: JOB_HANDLERS,
-      inject: [TestJobHandler, ExportJobHandler, ImportJobHandler, LevelBulkJobHandler],
+      inject: [
+        TestJobHandler,
+        ExportJobHandler,
+        ImportJobHandler,
+        LevelBulkJobHandler,
+        CardBatchJobHandler,
+      ],
       useFactory: (
         testHandler: TestJobHandler,
         exportHandler: ExportJobHandler,
         importHandler: ImportJobHandler,
         levelBulkHandler: LevelBulkJobHandler,
-      ) => [testHandler, exportHandler, importHandler, levelBulkHandler],
+        cardBatchHandler: CardBatchJobHandler,
+      ) => [testHandler, exportHandler, importHandler, levelBulkHandler, cardBatchHandler],
     },
     JobWorker,
     PostgresJobQueue,

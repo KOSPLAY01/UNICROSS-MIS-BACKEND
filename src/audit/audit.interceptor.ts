@@ -138,6 +138,12 @@ export class AuditInterceptor implements NestInterceptor {
     if (request.path.includes('/progression')) {
       return { entity: 'ProgressionRun', idParam: 'id' };
     }
+    if (request.path.includes('/id-cards/print')) {
+      return { entity: 'IdCardBatch', idParam: 'id' };
+    }
+    if (request.path.includes('/id-cards')) {
+      return { entity: 'IdCard', idParam: 'id' };
+    }
 
     const segment = request.path.split('/').filter(Boolean).slice(2, 3)[0] ?? 'Unknown';
     return { entity: segment, idParam: 'id' };
@@ -182,7 +188,9 @@ export class AuditInterceptor implements NestInterceptor {
         request.path.endsWith('/photo/confirm') ||
         request.path.endsWith('/hold-back') ||
         request.path.endsWith('/commit') ||
-        request.path.endsWith('/undo');
+        request.path.endsWith('/undo') ||
+        request.path.endsWith('/revoke') ||
+        request.path.endsWith('/reissue');
 
       if (method === 'POST' && !postMutatesExisting) {
         return null;
@@ -215,6 +223,8 @@ export class AuditInterceptor implements NestInterceptor {
           return await this.prisma.importJob.findUnique({ where: { id } });
         case 'ProgressionRun':
           return await this.prisma.progressionRun.findUnique({ where: { id } });
+        case 'IdCard':
+          return await this.prisma.idCard.findUnique({ where: { id } });
         default:
           return null;
       }

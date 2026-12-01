@@ -224,4 +224,20 @@ export class AppConfigService {
   get downloadSignedUrlTtlSeconds(): number {
     return this.config.get('DOWNLOAD_SIGNED_URL_TTL_SECONDS', { infer: true });
   }
+
+  get throttleVerifyLimit(): number {
+    return this.config.get('THROTTLE_VERIFY_LIMIT', { infer: true });
+  }
+
+  get throttleVerifyTtlMs(): number {
+    return this.config.get('THROTTLE_VERIFY_TTL_MS', { infer: true });
+  }
+
+  get cardBackAddress(): string {
+    return this.config.get('CARD_BACK_ADDRESS', { infer: true });
+  }
+
+  get cardBackReturnText(): string {
+    return this.config.get('CARD_BACK_RETURN_TEXT', { infer: true });
+  }
 }

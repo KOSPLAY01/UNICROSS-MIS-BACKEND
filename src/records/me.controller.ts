@@ -17,6 +17,8 @@ import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { ApiRoleOperation, ApiStandardErrors } from '../common/decorators/swagger.decorators';
 import { Role } from '../generated/prisma/client';
+import { VirtualIdCardDto } from '../id-cards/dto/id-cards.dto';
+import { IdCardsService } from '../id-cards/id-cards.service';
 import { UpdateMyContactDto, UpdateMyProfileDto } from './dto/profile-inputs.dto';
 import {
   ClaimRequestDto,
@@ -33,7 +35,23 @@ import { MeService } from './me.service';
 @Controller('me')
 @Roles(Role.STUDENT, Role.STAFF)
 export class MeController {
-  constructor(private readonly meService: MeService) {}
+  constructor(
+    private readonly meService: MeService,
+    private readonly idCardsService: IdCardsService,
+  ) {}
+
+  @Get('id-card')
+  @SkipThrottle()
+  @ApiRoleOperation({
+    summary:
+      'Get virtual ID card data and SVG QR for the logged-in APPROVED user (no PDF/download)',
+    role: 'Me',
+  })
+  @ApiOkResponse({ type: VirtualIdCardDto })
+  @ApiStandardErrors()
+  getVirtualCard(@CurrentUser() user: AuthenticatedUser): Promise<VirtualIdCardDto> {
+    return this.idCardsService.getMyVirtualCard(user);
+  }
 
   @Get('profile')
   @SkipThrottle()

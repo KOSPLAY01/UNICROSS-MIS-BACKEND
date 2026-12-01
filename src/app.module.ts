@@ -16,6 +16,7 @@ import { buildPinoConfig } from './common/logger/logger.config';
 import { AppConfigModule } from './config/app-config.module';
 import { AppConfigService } from './config/app-config.service';
 import { HealthModule } from './health/health.module';
+import { IdCardsModule } from './id-cards/id-cards.module';
 import { ImportsModule } from './imports/imports.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ListsModule } from './lists/lists.module';
@@ -26,6 +27,7 @@ import { RecordsModule } from './records/records.module';
 import { SettingsModule } from './settings/settings.module';
 import { SignupModule } from './signup/signup.module';
 import { StorageModule } from './storage/storage.module';
+import { VerifyModule } from './verify/verify.module';
 
 function matchesBucket(expected: RateLimitBucket) {
   return (context: { getHandler: () => object; getClass: () => object }): boolean => {
@@ -69,6 +71,12 @@ function matchesBucket(expected: RateLimitBucket) {
             ttl: config.throttleIdCheckTtlMs,
             skipIf: matchesBucket('idCheck'),
           },
+          {
+            name: 'verify',
+            limit: config.throttleVerifyLimit,
+            ttl: config.throttleVerifyTtlMs,
+            skipIf: matchesBucket('verify'),
+          },
         ],
       }),
     }),
@@ -79,6 +87,7 @@ function matchesBucket(expected: RateLimitBucket) {
     SettingsModule,
     ProgressionModule,
     ImportsModule,
+    IdCardsModule,
     JobsModule,
     AuthModule,
     ListsModule,
@@ -86,6 +95,7 @@ function matchesBucket(expected: RateLimitBucket) {
     HealthModule,
     SignupModule,
     RecordsModule,
+    VerifyModule,
   ],
   providers: [
     {
