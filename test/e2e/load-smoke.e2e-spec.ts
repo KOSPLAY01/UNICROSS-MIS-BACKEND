@@ -24,7 +24,8 @@ describe('Load Test CI Smoke (e2e)', () => {
       },
     });
     await ctx.app.listen(0, '127.0.0.1');
-    const addr = ctx.app.getHttpServer().address() as AddressInfo;
+    const httpServer = ctx.app.getHttpServer() as { address: () => AddressInfo };
+    const addr = httpServer.address();
     baseUrl = `http://127.0.0.1:${addr.port}`;
   });
 

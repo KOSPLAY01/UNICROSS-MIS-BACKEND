@@ -45,10 +45,7 @@ function normalizePath(parts: string[]): string {
     .filter(Boolean)
     .join('/');
   // Convert Express :param -> OpenAPI {param}
-  return (
-    '/' +
-    joined.replace(/:([A-Za-z0-9_]+)/g, '{$1}')
-  );
+  return '/' + joined.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
 }
 
 function fillPathParams(openApiPath: string): string {
@@ -102,10 +99,7 @@ describe('Authorization Matrix & Cross-User IDOR (e2e)', () => {
     const reflector = ctx.app.get(Reflector);
     const scanner = new MetadataScanner();
 
-    const metadataByRoute = new Map<
-      string,
-      { isPublic: boolean; roles: Role[] | undefined }
-    >();
+    const metadataByRoute = new Map<string, { isPublic: boolean; roles: Role[] | undefined }>();
 
     for (const moduleRef of modulesContainer.values()) {
       for (const wrapper of moduleRef.controllers.values()) {

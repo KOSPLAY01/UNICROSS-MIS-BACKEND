@@ -85,9 +85,7 @@ async function main(): Promise<void> {
 }
 
 const isDirectRun =
-  typeof require !== 'undefined' &&
-  typeof module !== 'undefined' &&
-  require.main === module;
+  typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module;
 
 if (isDirectRun || process.argv[1]?.endsWith('create-admin.ts')) {
   main().catch((err) => {

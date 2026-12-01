@@ -124,8 +124,7 @@ export class AuditService {
       andConditions.push({ createdAt });
     }
 
-    const where: Prisma.AuditLogWhereInput =
-      andConditions.length > 0 ? { AND: andConditions } : {};
+    const where: Prisma.AuditLogWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const skip = (query.page - 1) * query.limit;
     const orderDirection = query.sortOrder ?? 'desc';

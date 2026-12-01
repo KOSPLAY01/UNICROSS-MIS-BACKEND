@@ -57,9 +57,17 @@ async function main(): Promise<void> {
     const departments = [];
     const programmes = [];
     const facultyDefs = [
-      { name: 'Faculty of Physical Sciences', dept: 'Computer Science', prog: 'B.Sc. Computer Science' },
+      {
+        name: 'Faculty of Physical Sciences',
+        dept: 'Computer Science',
+        prog: 'B.Sc. Computer Science',
+      },
       { name: 'Faculty of Biological Sciences', dept: 'Microbiology', prog: 'B.Sc. Microbiology' },
-      { name: 'Faculty of Engineering', dept: 'Civil Engineering', prog: 'B.Eng. Civil Engineering' },
+      {
+        name: 'Faculty of Engineering',
+        dept: 'Civil Engineering',
+        prog: 'B.Eng. Civil Engineering',
+      },
       { name: 'Faculty of Agriculture', dept: 'Agronomy', prog: 'B.Agric Agronomy' },
     ];
 

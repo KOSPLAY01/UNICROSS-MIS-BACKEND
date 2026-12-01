@@ -188,14 +188,11 @@ export async function runLoadSuite(options: LoadSuiteOptions): Promise<EndpointL
 }
 
 const isDirectRun =
-  typeof require !== 'undefined' &&
-  typeof module !== 'undefined' &&
-  require.main === module;
+  typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module;
 
 if (isDirectRun || process.argv[1]?.endsWith('load-test.ts')) {
   const smoke = process.argv.includes('--smoke');
-  const baseUrl =
-    process.env.LOAD_BASE_URL || `http://127.0.0.1:${process.env.PORT || 3000}`;
+  const baseUrl = process.env.LOAD_BASE_URL || `http://127.0.0.1:${process.env.PORT || 3000}`;
 
   runLoadSuite({
     baseUrl,

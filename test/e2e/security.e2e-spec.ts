@@ -72,7 +72,9 @@ describe('Security Controls & Hardening (e2e)', () => {
           consent: true,
         })
         .expect(201);
-      expect(ctx.mail.getLatestCodeFor('sec.cookie@unicross.edu.ng', 'EMAIL_VERIFY')).toBeUndefined();
+      expect(
+        ctx.mail.getLatestCodeFor('sec.cookie@unicross.edu.ng', 'EMAIL_VERIFY'),
+      ).toBeUndefined();
 
       const adminLogin = await loginAndGetToken(
         ctx.app,
