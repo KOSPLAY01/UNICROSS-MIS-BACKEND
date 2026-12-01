@@ -49,6 +49,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
           message = exception.message;
         }
       }
+    } else if (this.isBodyParserHttpError(exception)) {
+      statusCode = exception.statusCode ?? exception.status ?? HttpStatus.BAD_REQUEST;
+      error = (HttpStatus[statusCode] ?? 'Bad Request').replace(/_/g, ' ');
+      if (statusCode === HttpStatus.PAYLOAD_TOO_LARGE) {
+        message = 'Request payload exceeds maximum allowed size';
+      } else if (exception.type === 'entity.parse.failed') {
+        message = 'Malformed JSON request body';
+      } else {
+        message = error;
+      }
     } else if (this.isPrismaKnownError(exception)) {
       const code = exception.code;
       if (code === 'P2002') {
@@ -81,6 +91,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message,
       details,
     });
+  }
+
+  private isBodyParserHttpError(
+    err: unknown,
+  ): err is { status?: number; statusCode?: number; type?: string } {
+    if (typeof err !== 'object' || err === null) return false;
+    const candidate = err as { status?: unknown; statusCode?: unknown; type?: unknown };
+    const code =
+      typeof candidate.statusCode === 'number'
+        ? candidate.statusCode
+        : typeof candidate.status === 'number'
+          ? candidate.status
+          : undefined;
+    return code !== undefined && code >= 400 && code < 500;
   }
 
   private isPrismaKnownError(err: unknown): err is { code: string } {

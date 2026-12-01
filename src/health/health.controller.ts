@@ -1,6 +1,7 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { RateLimit } from '../common/decorators/rate-limit.decorator';
 import { Public } from '../common/decorators/roles.decorator';
 import { ApiRoleOperation, ApiStandardErrors } from '../common/decorators/swagger.decorators';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
@@ -9,7 +10,6 @@ import { StorageService } from '../storage/storage.service';
 import { HealthLivenessDto, HealthReadinessDto } from './dto/health-response.dto';
 
 @ApiTags('Health')
-@SkipThrottle()
 @Controller('health')
 export class HealthController {
   constructor(
@@ -19,6 +19,7 @@ export class HealthController {
 
   @Get()
   @Public()
+  @SkipThrottle()
   @ApiRoleOperation({
     summary: 'Liveness check without database access',
     role: 'Public',
@@ -36,6 +37,7 @@ export class HealthController {
 
   @Get('ready')
   @Public()
+  @RateLimit('verify')
   @ApiRoleOperation({
     summary: 'Readiness check for database and object storage',
     role: 'Public',

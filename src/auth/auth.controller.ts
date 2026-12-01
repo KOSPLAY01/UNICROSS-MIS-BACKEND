@@ -81,6 +81,7 @@ export class AuthController {
   @Post('refresh')
   @Public()
   @HttpCode(HttpStatus.OK)
+  @RateLimit('login')
   @ApiCookieAuth(REFRESH_COOKIE_NAME)
   @ApiRoleOperation({
     summary: 'Rotate refresh cookie and issue a fresh access token',
