@@ -9,6 +9,7 @@ import { buildPaginatedResult, PaginatedResult } from '../common/pagination/pagi
 import { AppConfigService } from '../config/app-config.service';
 import { ImportStage, JobStatus, JobType } from '../generated/prisma/client';
 import { JobQueue } from '../jobs/job-queue.interface';
+import { JobWakeService } from '../jobs/job-wake.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import {
@@ -30,6 +31,7 @@ export class ImportsService {
     private readonly storage: StorageService,
     private readonly config: AppConfigService,
     private readonly jobQueue: JobQueue,
+    private readonly jobWake: JobWakeService,
   ) {}
 
   async createUploadUrl(dto: ImportUploadUrlDto): Promise<ImportUploadUrlResponseDto> {
@@ -61,25 +63,31 @@ export class ImportsService {
     }
 
     const importJobId = crypto.randomUUID();
-    const job = await this.jobQueue.enqueue(
-      JobType.IMPORT,
-      { action: 'PARSE', importJobId },
-      { createdById: adminId },
-    );
-
-    const created = await this.prisma.importJob.create({
-      data: {
-        id: importJobId,
-        jobId: job.id,
-        type: dto.type,
-        duplicatePolicy: dto.duplicatePolicy,
-        fileKey: dto.fileKey,
-        stage: ImportStage.PARSING,
-        createdById: adminId,
-      },
-      include: { job: true },
+    const created = await this.prisma.$transaction(async (tx) => {
+      const job = await tx.job.create({
+        data: {
+          type: JobType.IMPORT,
+          status: JobStatus.PENDING,
+          payload: { action: 'PARSE', importJobId },
+          totalCount: 0,
+          createdById: adminId,
+        },
+      });
+      return tx.importJob.create({
+        data: {
+          id: importJobId,
+          jobId: job.id,
+          type: dto.type,
+          duplicatePolicy: dto.duplicatePolicy,
+          fileKey: dto.fileKey,
+          stage: ImportStage.PARSING,
+          createdById: adminId,
+        },
+        include: { job: true },
+      });
     });
 
+    this.jobWake.notify();
     return this.toViewDto(created);
   }
 
