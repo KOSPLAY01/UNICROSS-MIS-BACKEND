@@ -29,7 +29,7 @@ import {
 import { JobChunkContext, JobChunkResult, JobHandler } from '../jobs/job-handler.interface';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  RECORD_APPROVED_EVENT,
+  RECORDS_APPROVED_BATCH_EVENT,
   RecordApprovedEventPayload,
 } from '../records/admin-records.service';
 import { computeExtraYears } from '../records/level.util';
@@ -41,6 +41,7 @@ import {
   ImportRowCleanerService,
 } from './import-row-cleaner.service';
 import { mapHeaderToCanonicalField } from './import-schema.util';
+import { openXlsxWorkbookStream } from './xlsx-stream.util';
 
 const PARSE_CHUNK_SIZE = 250;
 const COMMIT_BATCH_SIZE = 100;
@@ -262,13 +263,7 @@ export class ImportJobHandler implements JobHandler {
     duplicateSheetSkippedKeys: Set<string>;
   }> {
     stream.on('error', () => undefined);
-    const reader = new ExcelJS.stream.xlsx.WorkbookReader(stream, {
-      entries: 'emit',
-      sharedStrings: 'cache',
-      worksheets: 'emit',
-    });
-    // ExcelJS 4.4 leaves model undefined when worksheet entries arrive before xl/workbook.xml
-    (reader as unknown as { model?: { sheets?: unknown[] } }).model = { sheets: [] };
+    const workbook = await openXlsxWorkbookStream(stream);
 
     const idField = importType === ImportType.STUDENTS ? 'matricNumber' : 'computerNumber';
     const priorSheetKeys = new Set<string>();
@@ -279,9 +274,8 @@ export class ImportJobHandler implements JobHandler {
     let stoppedEarly = false;
 
     try {
-      for await (const worksheetReader of reader) {
-        const sheetName =
-          (worksheetReader as unknown as { name?: string }).name?.trim() || 'Sheet1';
+      for (const sheet of workbook.sheets) {
+        const sheetName = sheet.name;
         const lowerName = sheetName.toLowerCase();
         if (lowerName === 'instructions' || lowerName === 'lists') {
           continue;
@@ -291,7 +285,8 @@ export class ImportJobHandler implements JobHandler {
         let skipSheetAsMetadata = false;
         currentSheetKeys.clear();
 
-        for await (const row of worksheetReader) {
+        const rowStream = await workbook.streamSheetRows(sheet);
+        for await (const row of rowStream) {
           if (skipSheetAsMetadata) break;
           const values = Array.isArray(row.values) ? row.values.slice(1) : [];
           if (!isRowNonEmpty(values)) continue;
@@ -359,6 +354,7 @@ export class ImportJobHandler implements JobHandler {
         if (stoppedEarly) break;
       }
     } finally {
+      await workbook.close();
       if (!stream.destroyed) stream.destroy();
     }
 
@@ -488,6 +484,11 @@ export class ImportJobHandler implements JobHandler {
       },
       orderBy: [{ rowNumber: 'asc' }, { id: 'asc' }],
       take: COMMIT_BATCH_SIZE,
+      select: {
+        id: true,
+        normalized: true,
+        messages: true,
+      },
     });
 
     if (batch.length > 0) {
@@ -499,8 +500,12 @@ export class ImportJobHandler implements JobHandler {
         rows: batch,
       });
 
-      for (const evt of approvedEvents) {
-        await this.eventEmitter.emitAsync(RECORD_APPROVED_EVENT, evt);
+      if (approvedEvents.length > 0) {
+        await this.eventEmitter.emitAsync(RECORDS_APPROVED_BATCH_EVENT, {
+          holderType: approvedEvents[0].holderType,
+          recordIds: approvedEvents.map((e) => e.recordId),
+          approvedById: approvedEvents[0].approvedById,
+        });
       }
     }
 
