@@ -185,6 +185,94 @@
         ]
       }
     },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "description": "Access: Admin",
+        "operationId": "DashboardController_getSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get aggregated dashboard counts for students, staff, and ID cards",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
     "/api/v1/progression/preview": {
       "post": {
         "description": "Access: Admin",
@@ -3835,6 +3923,21 @@
             }
           },
           {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "PATCH",
+              "type": "string",
+              "enum": [
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE"
+              ]
+            }
+          },
+          {
             "name": "entity",
             "required": false,
             "in": "query",
@@ -3849,6 +3952,232 @@
             "in": "query",
             "schema": {
               "example": "7b57d7d9-9b4a-4e28-8f0b-1d2c3e4f5a6b",
+              "type": "string"
+            }
+          },
+          {
+            "name": "ip",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "127.0.0.1",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "Obubra",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditLogItemDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List audit log entries with filters",
+        "tags": [
+          "Audit"
+        ]
+      }
+    },
+    "/api/v1/records/{entity}/{id}/history": {
+      "get": {
+        "description": "Access: Admin",
+        "operationId": "RecordHistoryController_getHistory",
+        "parameters": [
+          {
+            "name": "entity",
+            "required": true,
+            "in": "path",
+            "description": "Record entity type (student, staff, id-card, campus, org-unit, programme, rank, staff-category, entry-mode, session, import, progression, batch, setting)",
+            "schema": {
+              "example": "student",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "7b57d7d9-9b4a-4e28-8f0b-1d2c3e4f5a6b",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "example": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "PATCH",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -3963,7 +4292,7 @@
             "bearer": []
           }
         ],
-        "summary": "List audit log entries with filters",
+        "summary": "Get chronological audit change history for a single record",
         "tags": [
           "Audit"
         ]
@@ -8906,6 +9235,233 @@
           "message"
         ]
       },
+      "CampusCountDto": {
+        "type": "object",
+        "properties": {
+          "campusId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "campusName": {
+            "type": "string",
+            "example": "Calabar Campus"
+          },
+          "count": {
+            "type": "number",
+            "example": 42
+          }
+        },
+        "required": [
+          "campusName",
+          "count"
+        ]
+      },
+      "FacultyCountDto": {
+        "type": "object",
+        "properties": {
+          "facultyId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "facultyName": {
+            "type": "string",
+            "example": "Physical Sciences"
+          },
+          "count": {
+            "type": "number",
+            "example": 42
+          }
+        },
+        "required": [
+          "facultyName",
+          "count"
+        ]
+      },
+      "LevelCountDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number",
+            "nullable": true,
+            "example": 200
+          },
+          "count": {
+            "type": "number",
+            "example": 15
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "StudentDashboardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 120
+          },
+          "byStatus": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "example": {
+              "DRAFT": 5,
+              "PENDING": 10,
+              "APPROVED": 100,
+              "RETURNED": 3,
+              "INACTIVE": 2
+            }
+          },
+          "pendingApprovals": {
+            "type": "number",
+            "example": 10
+          },
+          "extraYearsCount": {
+            "type": "number",
+            "example": 4
+          },
+          "exceedsMaxCount": {
+            "type": "number",
+            "example": 1
+          },
+          "byCampus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampusCountDto"
+            }
+          },
+          "byFaculty": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacultyCountDto"
+            }
+          },
+          "byLevel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LevelCountDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus",
+          "pendingApprovals",
+          "extraYearsCount",
+          "exceedsMaxCount",
+          "byCampus",
+          "byFaculty",
+          "byLevel"
+        ]
+      },
+      "StaffDashboardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 35
+          },
+          "byStatus": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "example": {
+              "DRAFT": 1,
+              "PENDING": 4,
+              "APPROVED": 29,
+              "RETURNED": 0,
+              "INACTIVE": 1
+            }
+          },
+          "pendingApprovals": {
+            "type": "number",
+            "example": 4
+          },
+          "byType": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "example": {
+              "ACADEMIC": 20,
+              "LIBRARY": 5,
+              "NON_TEACHING": 10
+            }
+          },
+          "byCampus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampusCountDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus",
+          "pendingApprovals",
+          "byType",
+          "byCampus"
+        ]
+      },
+      "CardsDashboardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 129
+          },
+          "byStatus": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "example": {
+              "ACTIVE": 120,
+              "REVOKED": 3,
+              "EXPIRED": 4,
+              "REPLACED": 2
+            }
+          }
+        },
+        "required": [
+          "total",
+          "byStatus"
+        ]
+      },
+      "DashboardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "pendingApprovalsTotal": {
+            "type": "number",
+            "example": 14
+          },
+          "maxExtraYears": {
+            "type": "number",
+            "example": 2
+          },
+          "students": {
+            "$ref": "#/components/schemas/StudentDashboardSummaryDto"
+          },
+          "staff": {
+            "$ref": "#/components/schemas/StaffDashboardSummaryDto"
+          },
+          "cards": {
+            "$ref": "#/components/schemas/CardsDashboardSummaryDto"
+          }
+        },
+        "required": [
+          "pendingApprovalsTotal",
+          "maxExtraYears",
+          "students",
+          "staff",
+          "cards"
+        ]
+      },
       "ProgressionSampleItemDto": {
         "type": "object",
         "properties": {
@@ -10327,6 +10883,11 @@
             "type": "string",
             "nullable": true,
             "format": "uuid"
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true,
+            "example": "admin@unicross.edu.ng"
           },
           "action": {
             "type": "string",
