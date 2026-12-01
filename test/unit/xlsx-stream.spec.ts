@@ -58,7 +58,7 @@ describe('xlsx-stream.util', () => {
     const buffer = Buffer.from(await excelWb.xlsx.writeBuffer());
 
     // Emit tiny 97-byte chunks to force XML tokens and entities across chunk splits.
-    async function* tinyChunks(): AsyncGenerator<Buffer> {
+    function* tinyChunks(): Generator<Buffer> {
       for (let off = 0; off < buffer.length; off += 97) {
         yield buffer.subarray(off, off + 97);
       }
