@@ -26,7 +26,9 @@
     "prisma:seed": "prisma db seed",
     "openapi:export": "nest build && tsx scripts/export-openapi.ts",
     "qstash:setup": "tsx scripts/qstash-setup.ts",
-    "card:backfill": "tsx scripts/backfill-cards.ts"
+    "card:backfill": "tsx scripts/backfill-cards.ts",
+    "seed:scale": "tsx scripts/seed-scale.ts",
+    "load:test": "tsx scripts/load-test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.920.0",
@@ -69,6 +71,7 @@
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.2",
     "@nestjs/testing": "^12.6.3",
+    "@types/autocannon": "^7.12.7",
     "@types/cookie-parser": "^1.4.8",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
@@ -76,6 +79,7 @@
     "@types/pg": "^8.16.0",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^6.0.3",
+    "autocannon": "^9.0.0",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
